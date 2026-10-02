@@ -44,3 +44,7 @@ as this:
 
 > Use a container, not a struct. isKey tests a key directly. A struct needs
 > fieldnames and a second test.
+
+## Other project conventions
+
+The Tests section defines this repository's conventions for test files and fixtures.
