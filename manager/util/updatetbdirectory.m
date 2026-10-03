@@ -19,6 +19,9 @@ function varargout = updatetbdirectory(option, varargin)
    %   not a folder that is gone. Use rmtoolbox to remove an entry on
    %   purpose (audit MEDIUM 34).
    %
+   % Unknown names in complete name-value pairs raise
+   % matfunclib:updatetbdirectory:unknownOption before directory access.
+   %
    % Filesystem layout assumed:
    %   MATLAB_TOOLBOX_PATH/
    %     <name>/            <- Zone 1: stand-alone toolbox   (library = name)
@@ -31,11 +34,16 @@ function varargout = updatetbdirectory(option, varargin)
    % PARSE INPUTS
    narginchk(1, 3)
 
-   opts.dryrun = true;
+   opts = struct('dryrun', true);
    if nargin > 1
       [~, pairs] = parseparampairs(varargin);
-      opts = cell2struct(pairs(2:2:end), pairs(1:2:end-1), 2);
+      opts = varargin2struct(pairs, Defaults = opts);
    end
+
+   % Reject unsupported names before any directory access.
+   assert(all(ismember(fieldnames(opts), {'dryrun'})), ...
+      'matfunclib:updatetbdirectory:unknownOption', ...
+      'The only supported name-value option is dryrun.');
 
    assert(strcmp(option, 'paths'), ...
       "Invalid option. The only available option is 'paths'.");
@@ -98,7 +106,7 @@ function [newpath, library] = resolveToolboxPath(tbname, tbpath, tbroot, libroot
    %   3. Zone 2b: libroot/<any-lib>/<tbname>
 
    if isfolder(tbpath)
-      % Path is valid — classify by location.
+      % The path is valid. Classify it by location.
       parent      = fileparts(tbpath);
       grandparent = fileparts(parent);
 
@@ -118,13 +126,13 @@ function [newpath, library] = resolveToolboxPath(tbname, tbpath, tbroot, libroot
          newpath = tbpath;
 
       else
-         % Path exists but is outside the expected layout — leave as-is.
+         % The path exists outside the expected layout. Leave it as it is.
          library = char(tbname);
          newpath = tbpath;
       end
 
    else
-      % Path no longer exists — search the filesystem.
+      % The path does not exist. Search the filesystem.
       newpath = 'missing';
       library = char(tbname);
 
