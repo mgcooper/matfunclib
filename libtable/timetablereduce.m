@@ -4,6 +4,11 @@ function NewData = timetablereduce(Data, varargin)
    % NewData = timetablereduce(Data,'keeptime',true) keeps the time column in
    % the case of single vector input and returns the vector with new header 'mu'
    %
+   % dim=2 reduces each row; dim=1 returns one table row per input variable.
+   % The single-column keeptime branch keeps its placeholder statistics.
+   % Reduced statistics copy the first variable's units and timetable continuity.
+   % A table result omits continuity because tables have no such property.
+   %
    % See also: stderr
 
    % Parse inputs
@@ -37,17 +42,22 @@ function NewData = timetablereduce(Data, varargin)
    % There was enough difference between this function and the one in peakflows
    % that I wasn't sure which is most up to date, but since stderr has a "dim"
    % keyword, I think peakflows was.
-   NewData = reduceOneTable(Data, Time, alpha, dim);
+   if dim == 1
+      % The column reduction uses the transposed array retained below.
+      NewData = reduceOneTableArchive(Data, Time, alpha, dim);
+   else
+      NewData = reduceOneTable(Data, Time, alpha, dim);
+   end
 
-   % This archives the version that was here until they can be definitively
-   % reconciled
-   NewData = reduceOneTableArchive(Data, Time, alpha, dim);
-
-   % copy over properties (might not work, if fails, fix brace indexing)
+   % Each statistic uses the first input variable's units.
    if ~isempty(Data.Properties.VariableUnits)
-      NewData.Properties.VariableUnits = Data.Properties.VariableUnits{1};
-   elseif ~isempty(Data.Properties.VariableContinuity)
-      NewData.Properties.VariableContinuity = Data.Properties.VariableContinuity{1};
+      NewData.Properties.VariableUnits = repmat( ...
+         Data.Properties.VariableUnits(1), 1, width(NewData));
+   end
+   % A dim=1 result is a table, which has no VariableContinuity property.
+   if istimetable(NewData) && ~isempty(Data.Properties.VariableContinuity)
+      NewData.Properties.VariableContinuity = repmat( ...
+         Data.Properties.VariableContinuity(1), 1, width(NewData));
    end
 end
 
@@ -57,7 +67,8 @@ function [Data, dim, alpha, keeptime] = parseinputs(Data, funcname, varargin)
    parser.FunctionName = funcname;
 
    parser.addRequired( 'Data', @istimetable);
-   parser.addOptional( 'dim', 2, @isnumericscalar);
+   parser.addOptional('dim', 2, ...
+      @(dim) isnumericscalar(dim) && ismember(dim, [1, 2]));
    parser.addParameter('alpha', 0.32, @isnumeric);
    parser.addParameter('keeptime', true, @islogical);
    parser.parse(Data,varargin{:});
@@ -99,6 +110,9 @@ function NewData = reduceOneTable(Data, Time, alpha, dim)
 end
 
 function NewData = reduceOneTableArchive(Data, Time, alpha, dim)
+
+   % This archives the version that was here until they can be definitively
+   % reconciled. Column reductions use this transposed-array calculation.
 
    if dim == 2
       % compute mean, stderr, ci, etc

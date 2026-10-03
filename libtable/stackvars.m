@@ -1,18 +1,18 @@
 function varargout = stackvars(U, VariableNames, kwargs)
-   %STACKVARS One line description of function.
+   %STACKVARS Stack selected table or timetable variables with optional sorting.
    %
    % Syntax
    %  S = STACKVARS(U)
    %  S = STACKVARS(U, VariableNames)
    %  S = STACKVARS(_, 'ConstantVariables', ConstantVariables)
-   %  S = STACKVARS(_, 'NewDataVariableName', NewDataVariableName)
+   %  S = STACKVARS(_, 'NewDataVariableNames', NewDataVariableNames)
    %  S = STACKVARS(_, 'IndexVariableName', IndexVariableName)
    %
    % Description
-   %  S = STACKVARS(U) description.
-   %  S = STACKVARS(U, VariableNames)
+   %  S = STACKVARS(U) stacks all variables in their input order.
+   %  S = STACKVARS(U, VariableNames) stacks the selected variables in order.
    %  S = STACKVARS(_, 'ConstantVariables', ConstantVariables)
-   %  S = STACKVARS(_, 'NewDataVariableName', NewDataVariableName)
+   %  S = STACKVARS(_, 'NewDataVariableNames', NewDataVariableNames)
    %  S = STACKVARS(_, 'IndexVariableName', IndexVariableName)
    %
    % Examples
@@ -35,13 +35,11 @@ function varargout = stackvars(U, VariableNames, kwargs)
    %   U are converted to variables in S:
    %
    %      'ConstantVariables'   Variables in U to be copied to S without
-   %                            stacking.  A positive integer, a vector of
-   %                            positive integers, a variable name, a cell
-   %                            array containing one or more variable names, a
-   %                            logical vector, or a pattern scalar.  The
+   %                            stacking. Use a variable name, a cell array
+   %                            of variable names, or a string array. The
    %                            default is all variables in U not specified in
-   %                            DATAVARS.
-   %      'NewDataVariableName' A name for the data variable to be created in S.
+   %                            VariableNames.
+   %      'NewDataVariableNames' A name for the data variable to be created in S.
    %                            The default is a concatenation of the names of the
    %                            M variables that are stacked up.
    %      'IndexVariableName'   A name for the new variable to be created in S
@@ -66,30 +64,24 @@ function varargout = stackvars(U, VariableNames, kwargs)
       kwargs.SortBy (1, :) string = []
    end
    if isempty(kwargs.SortBy)
+      % Named index columns provide the default sort key.
       kwargs.SortBy = kwargs.IndexVariableName;
    end
 
-   % Prepare name-value pairs for stack
-   stackArgs = {};
-   if ~isempty(kwargs.ConstantVariables)
-      stackArgs = [stackArgs, {'ConstantVariables', kwargs.ConstantVariables}];
-   end
+   % Build pairs once, then omit empty options so stack uses its defaults.
+   stackArgs = {'ConstantVariables', kwargs.ConstantVariables, ...
+      'NewDataVariableName', kwargs.NewDataVariableNames, ...
+      'IndexVariableName', kwargs.IndexVariableName};
+   keep = ~cellfun(@isempty, stackArgs(2:2:end));
+   stackArgs = stackArgs(repelem(keep, 2));
 
-   % Add optional name-value pairs if they are not empty
-   if ~isempty(kwargs.NewDataVariableNames)
-      stackArgs = [stackArgs, {'NewDataVariableName', kwargs.NewDataVariableNames}];
-   end
-
-   if ~isempty(kwargs.IndexVariableName)
-      stackArgs = [stackArgs, {'IndexVariableName', kwargs.IndexVariableName}];
-   end
-
-   VariableNames = setdiff(VariableNames, kwargs.ConstantVariables);
+   % Preserve the caller's variable order when excluding constant columns.
+   VariableNames = setdiff(VariableNames, kwargs.ConstantVariables, 'stable');
 
    % Call stack with the prepared arguments
    S = stack(U, VariableNames, stackArgs{:});
 
-   % Sort by IndexVariableName if SortIndex is true and IndexVariableName is provided
+   % Sort by the selected key when the caller supplies one.
    if ~isempty(kwargs.SortBy)
       S = sortrows(S, kwargs.SortBy);
    end

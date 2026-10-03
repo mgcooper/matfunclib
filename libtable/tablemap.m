@@ -54,14 +54,21 @@ function [tbls, wastabular, wasstruct, names] = parseinputs(tbls)
    wastabular = istabular(tbls);
 
    if iscell(tbls)
-      assert(all(cellfun(@istabular, tbls)))
+      % Cells already carry the shape that the result must preserve.
 
    elseif wasstruct
       [tbls, names] = deal(struct2cell(tbls), string(fieldnames(tbls)));
 
    elseif wastabular
       tbls = {tbls};
+   else
+      error('tablemap:InvalidInput', ...
+         'Input must be a table, timetable, cell array or struct of tables.')
    end
+
+   % Check every member before calling a per-table operation.
+   assert(all(cellfun(@istabular, tbls), 'all'), 'tablemap:InvalidInput', ...
+      'Every collection member must be a table or timetable.')
 end
 
 function tbls = parseoutputs(tbls, wastabular, wasstruct, names)
