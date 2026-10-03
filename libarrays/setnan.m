@@ -44,15 +44,12 @@ function [DataOut] = setnan(Data, varargin)
 
       Time = Data.Time;
       props = Data.Properties;    % get props before converting
-      iTime = Data.Properties.DimensionNames;
 
       Data = timetable2table(Data);
       Data = Data(:,2:end);      % remove time column
 
       inumeric = cellfun(@isnumeric,table2cell(Data(1,:)));
       DataOut = table2array(Data(:,inumeric));
-      % i was gonna use iTime to remove the time column but only works if
-      % it is always called 'Time'
    else
       DataOut = Data;
    end
@@ -61,7 +58,8 @@ function [DataOut] = setnan(Data, varargin)
    % to nanval b/c the final part below uses nanval for everything
    useval = false;
    useinds = false;
-   if isscalar(naninds) && naninds == false && ~isnan(nanval)
+   if isscalar(naninds) && naninds == false && ...
+         ~isempty(nanval) && ~isnan(nanval)
       % assume naninds is the default scalar "false"
       useval = true;
    elseif isempty(nanval) || isscalar(nanval) && isnan(nanval)
