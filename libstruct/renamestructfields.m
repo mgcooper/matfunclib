@@ -1,10 +1,13 @@
 function S = renamestructfields(S, fields, newfields)
    %RENAMESTRUCTFIELDS Renames oldfields to newfields in struct S
    %
-   %   S = RENAMESTRUCTFIELD(S, FIELDS, NEWFIELDS)
+   %   S = RENAMESTRUCTFIELDS(S, FIELDS, NEWFIELDS)
    %   S is the struct in which to rename the fields
    %   FIELDS are the names of the fields to rename
    %   NEWFIELDS are the names to rename FIELDS to
+   %   Renaming preserves array shape and field values.
+   %   An existing destination receives the source value.
+   %   Missing sources stay unchanged.
    %
    %   Copyright 2013-2014 The MathWorks, Inc.
    %
@@ -33,37 +36,18 @@ function S = renamestructfields(S, fields, newfields)
          isOverwriting = ~isempty(find(strcmp(allNames, newFieldName), 1));
          matchingIndex = find(strcmp(allNames, oldFieldName));
          if ~isempty(matchingIndex)
-            try
-               allNames{matchingIndex(1)} = newFieldName;
-               S.(newFieldName) = S.(oldFieldName);
-               S = rmfield(S, oldFieldName);
-            catch ME
-               if contains(ME.identifier,'scalarStrucRequired')
-                  msg = 'non-scalar struct array detected';
-                  causeException = MException('MATLAB:renameStructField2',msg);
-                  ME = addCause(ME,causeException);
-               end
-
-               tmp = S.(oldFieldName);
-               if ~iscell(tmp)
-                  [S.(newFieldName)] = S.(oldFieldName);
-                  S = rmfield(S, oldFieldName);
-
-               else
-                  try
-                     S.(newFieldName) = S.(oldFieldName);
-                  catch ME
-                     % need to test this
-                  end
-               end
-
+            % Rebuild the container so arrays and cell-valued fields survive.
+            values = struct2cell(S);
+            if isOverwriting
+               % Keep the existing destination's position when overwriting it.
+               destination = strcmp(allNames, newFieldName);
+               values(destination, :, :) = values(matchingIndex, :, :);
+               values(matchingIndex, :, :) = [];
+               allNames(matchingIndex) = [];
+            else
+               allNames{matchingIndex} = newFieldName;
             end
-
-            if (~isOverwriting)
-               % Do not attempt to reorder if we've reduced the number
-               % of fields.  Bad things will result.  Let it go.
-               S = orderfields(S, allNames);
-            end
+            S = reshape(cell2struct(values, allNames, 1), size(S));
          end
       end
    end

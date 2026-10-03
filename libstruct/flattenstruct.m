@@ -39,7 +39,7 @@ function S = flattenstruct(S, delim)
       if ~isstruct(S.(f{i}))
          continue
       end
-      B = flattenstruct(S.(f{i}));
+      B = flattenstruct(S.(f{i}), delim);
       fB = fieldnames(B);
       for j = 1:length(fB)
          S.([(f{i}) delim (fB{j})]) = B.(fB{j});

@@ -61,7 +61,7 @@ function vec = struct2vec(S, fields, shape)
          case 'column'
             fnc = @(f) S.(f)(:);
          case 'row'
-            fnc = @(f) S.(f)(:)';
+            fnc = @(f) S.(f)(:).';
          otherwise
             error('Invalid shape argument. Choose from "row" or "column".')
       end
