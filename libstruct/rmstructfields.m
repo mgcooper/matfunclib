@@ -10,6 +10,8 @@ function S = rmstructfields(S, fields, option)
    %  scalar or non-scalar struct. FIELDS is a cellstr array of field names,
    %  char, or string. OPTION specifies whether to 'drop' or 'keep' the fields.
    %  The default OPTION is 'drop', which replicates standard rmfield behavior.
+   %  The output keeps the input shape, including empty arrays.
+   %  Retained fields keep their values.
    %
    % % Example with scalar struct
    %  s.a = 1; s.b = 2; s.c = 3;
@@ -39,7 +41,7 @@ function S = rmstructfields(S, fields, option)
    if nargin < 3
       option = 'drop';
    end
-   validateattributes(S, {'struct'}, {'nonempty'}, mfilename, 'S', 1)
+   validateattributes(S, {'struct'}, {}, mfilename, 'S', 1)
    option = validatestring(option, {'drop', 'keep'}, mfilename, 'option', 3);
 
    if ischar(fields) || isstring(fields)
@@ -58,27 +60,6 @@ function S = rmstructfields(S, fields, option)
       return
    end
 
-   % Note: rmfields should work for scalar and non-scalar. Not sure why the
-   % try-catch and the nonscalar and scalar cases are needed.
-
-   if isscalar(S)
-      % Scalar structure case
-      try
-         S = rmfield(S, fields);
-      catch e
-         for n = 1:numel(fields)
-            S.(fields{n}) = [];
-         end
-      end
-   else
-      % Note: struct2table sets AsArray=true by default for non-scalar structs,
-      % but it is set here for clarity. Similarly, 'ToScalar' defaults to false.
-      try
-         T = struct2table(S, 'AsArray', true);
-         T = removevars(T, fields);
-         S = table2struct(T, 'ToScalar', false);
-      catch e
-         % placeholder. shouldn't fail.
-      end
-   end
+   % Native removal preserves array shape, empty arrays and field values.
+   S = rmfield(S, fields);
 end

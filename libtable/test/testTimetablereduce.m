@@ -8,12 +8,7 @@ classdef testTimetablereduce < matlab.unittest.TestCase
    % CIL and CIH = mu -/+ PM. Every sample has N < 5, so stderr sets
    % PM = sf*SE, with sf = 1 for alpha = 0.32 and sf = 2 for alpha = 0.05.
    %
-   % Three timetablereduce branches have no test because they error for the
-   % inputs that reach them. The property-copy block errors for an input
-   % with VariableUnits or VariableContinuity. A dim other than 1 or 2
-   % leaves NewData unassigned. One column with keeptime = false errors in
-   % setnan when the column has two or more valid values. A test here would
-   % assert the defect.
+   % Property, dimension and single-column regressions cover matfunclib-q9v.
 
    properties (TestParameter)
       % Row reductions of the shared data. Each case holds the optional
@@ -59,6 +54,41 @@ classdef testTimetablereduce < matlab.unittest.TestCase
    end
 
    methods (Test)
+      function testCopiesUnitsAndContinuity(testCase)
+         % Reduced statistics describe the first variable's units and continuity.
+         sample = testCase.TT;
+         sample.Properties.VariableUnits = {'m', 'm', 'm'};
+         sample.Properties.VariableContinuity = repmat("continuous", 1, 3);
+         for dim = [1, 2]
+            returned = timetablereduce(sample, dim);
+            testCase.verifyEqual(returned.Properties.VariableUnits, ...
+               repmat({'m'}, 1, 6))
+            if istimetable(returned)
+               testCase.verifyEqual(returned.Properties.VariableContinuity, ...
+                  repmat(matlab.tabular.Continuity.continuous, 1, 6))
+            end
+         end
+         sample.Properties.VariableUnits = {};
+         returned = timetablereduce(sample);
+         testCase.verifyEqual(returned.Properties.VariableContinuity, ...
+            repmat(matlab.tabular.Continuity.continuous, 1, 6))
+      end
+      function testSingleColumnWithoutTime(testCase)
+         % A vector with three observations has mean 2 and sample sigma 1.
+         sample = timetable(days([0; 1; 2]), [1; 2; 3]);
+         returned = timetablereduce(sample, 'keeptime', false);
+         testCase.verifyEqual(returned.mu, 2)
+         testCase.verifyEqual(returned.sigma, 1)
+         testCase.verifyEqual(returned.SE, 1/sqrt(3), 'AbsTol', 1e-12)
+         testCase.verifyEqual(returned.Properties.RowTimes, days(1))
+      end
+      function testRejectsUnsupportedDimension(testCase)
+         % Validation must reject dimensions without a defined reduction.
+         for dim = {0, 3, 1.5, NaN, [1, 2]}
+            testCase.verifyError(@() timetablereduce(testCase.TT, dim{1}), ...
+               'MATLAB:InputParser:ArgumentFailedValidation')
+         end
+      end
       function testRenameHelperRenamesTimeDimension(testCase)
          % A timetable or table whose first dimension name is not 'Time'
          % gets the name 'Time'; the row times and variables stay the same.
@@ -147,8 +177,14 @@ classdef testTimetablereduce < matlab.unittest.TestCase
          % fills the other statistics with NaN, so table headers stay
          % consistent.
          T1 = testCase.TT(:, 1);
+         % Placeholder statistics retain the input metadata and row times.
+         T1.Properties.VariableUnits = {'m'};
+         T1.Properties.VariableContinuity = "continuous";
          dims_expected = {'Time', 'Variables'};
          vars_expected = {'mu', 'SE', 'CI', 'PM', 'sigma'};
+         units_expected = {'m', 'm', 'm', 'm', 'm'};
+         continuity_expected = repmat( ...
+            matlab.tabular.Continuity.continuous, 1, 5);
          mu_expected = [1; 2; NaN; 5];
          nan_expected = NaN(4, 1);
 
@@ -158,6 +194,11 @@ classdef testTimetablereduce < matlab.unittest.TestCase
             dims_expected)
          testCase.verifyEqual(returned.Properties.VariableNames, ...
             vars_expected)
+         testCase.verifyEqual(returned.Properties.RowTimes, testCase.Date)
+         testCase.verifyEqual(returned.Properties.VariableUnits, ...
+            units_expected)
+         testCase.verifyEqual(returned.Properties.VariableContinuity, ...
+            continuity_expected)
          testCase.verifyEqual(returned.mu, mu_expected)
          testCase.verifyEqual(returned.SE, nan_expected)
          testCase.verifyEqual(returned.CI, nan_expected)

@@ -35,9 +35,7 @@ function tbl = reordervars(tbl, orderednames, kwargs)
    % MAIN CODE
    names = tbl.Properties.VariableNames;
    keepPositionNames = names(~ismember(names, orderednames)) ;
-   movePositionNames = names( ismember(names, orderednames)) ;
-   [~, newPositions] = ismember(orderednames, movePositionNames);
-   movePositionNames = movePositionNames(newPositions);
+   movePositionNames = cellstr(orderednames);
 
    % At this time, non-common vars are moved to the end, not interleaved.
    if kwargs.keepMissingVars
@@ -45,7 +43,7 @@ function tbl = reordervars(tbl, orderednames, kwargs)
    end
 
    % Reorder the vars.
-   tbl = tbl(:, [movePositionNames, keepPositionNames]);
+   tbl = tbl(:, movePositionNames);
 
    % CHECKS
    % assert()
