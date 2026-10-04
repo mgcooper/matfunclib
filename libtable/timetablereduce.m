@@ -36,13 +36,12 @@ function NewData = timetablereduce(Data, varargin)
       PM = nan(height(Data), 1);
       sigma = nan(height(Data), 1);
       NewData = addvars(NewData, SE, CI, PM, sigma);
-      return
-   end
+      % Placeholder statistics also use the common metadata handling below.
 
-   % There was enough difference between this function and the one in peakflows
-   % that I wasn't sure which is most up to date, but since stderr has a "dim"
-   % keyword, I think peakflows was.
-   if dim == 1
+   elseif dim == 1
+      % There was enough difference between this function and the one in peakflows
+      % that I wasn't sure which is most up to date, but since stderr has a "dim"
+      % keyword, I think peakflows was.
       % The column reduction uses the transposed array retained below.
       NewData = reduceOneTableArchive(Data, Time, alpha, dim);
    else

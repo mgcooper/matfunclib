@@ -177,8 +177,14 @@ classdef testTimetablereduce < matlab.unittest.TestCase
          % fills the other statistics with NaN, so table headers stay
          % consistent.
          T1 = testCase.TT(:, 1);
+         % Placeholder statistics retain the input metadata and row times.
+         T1.Properties.VariableUnits = {'m'};
+         T1.Properties.VariableContinuity = "continuous";
          dims_expected = {'Time', 'Variables'};
          vars_expected = {'mu', 'SE', 'CI', 'PM', 'sigma'};
+         units_expected = {'m', 'm', 'm', 'm', 'm'};
+         continuity_expected = repmat( ...
+            matlab.tabular.Continuity.continuous, 1, 5);
          mu_expected = [1; 2; NaN; 5];
          nan_expected = NaN(4, 1);
 
@@ -188,6 +194,11 @@ classdef testTimetablereduce < matlab.unittest.TestCase
             dims_expected)
          testCase.verifyEqual(returned.Properties.VariableNames, ...
             vars_expected)
+         testCase.verifyEqual(returned.Properties.RowTimes, testCase.Date)
+         testCase.verifyEqual(returned.Properties.VariableUnits, ...
+            units_expected)
+         testCase.verifyEqual(returned.Properties.VariableContinuity, ...
+            continuity_expected)
          testCase.verifyEqual(returned.mu, mu_expected)
          testCase.verifyEqual(returned.SE, nan_expected)
          testCase.verifyEqual(returned.CI, nan_expected)
