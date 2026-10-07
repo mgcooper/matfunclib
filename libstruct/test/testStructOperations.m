@@ -121,5 +121,12 @@ classdef testStructOperations < matlab.unittest.TestCase
             'mergestructs:commonfield');
          testCase.verifyEqual(returned, expected)
       end
+      function mergeRejectsNonStructInputs(testCase)
+         % The class guard, which Octave also reaches, rejects non-structs.
+         testCase.verifyError(@() mergestructs(1, struct('a', 1)), ...
+            'mergestructs:invalidType')
+         testCase.verifyError(@() mergestructs(struct('a', 1), {1}), ...
+            'mergestructs:invalidType')
+      end
    end
 end
