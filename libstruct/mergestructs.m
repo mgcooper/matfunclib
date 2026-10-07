@@ -35,6 +35,11 @@ function S = mergestructs(S, T)
       error('all inputs must be of type struct');
    end
 
+   % S keeps each common field. Drop them from T before either merge helper
+   % runs, so each common field keeps its S value and warns once.
+   f = fieldnames(T);
+   T = rmfield(T, f(cellfun(@(name) checkfield(S, name), f)));
+
    % try scalar merge, catch non-scalar
    try
       S = mergescalarstructs(S,T);
@@ -52,9 +57,6 @@ end
 function S = mergescalarstructs(S,T)
    f = fieldnames(T);
    for n = 1:length(f)
-      if checkfield(S, f{n})
-         continue
-      end
       S.(f{n}) = T.(f{n});
    end
 end

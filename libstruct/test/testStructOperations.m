@@ -96,5 +96,30 @@ classdef testStructOperations < matlab.unittest.TestCase
             'newfieldnames', 'b');
          testCase.verifyEqual(returned, expected)
       end
+      function mergeKeepsFirstValuesForArrays(testCase)
+         % Struct arrays keep the S value of each common field, as the help
+         % text states.
+         import matlab.unittest.constraints.IssuesWarnings
+         S = struct("a", {1; 2});
+         T = struct("a", {9; 8}, "b", {3; 4});
+         expected = struct("a", {1; 2}, "b", {3; 4});
+         returned = testCase.verifyWarning(@() mergestructs(S, T), ...
+            "mergestructs:commonfield");
+         testCase.verifyEqual(returned, expected)
+         testCase.verifySize(returned, [2, 1])
+
+         % Each common field warns once, not once per merge helper.
+         testCase.verifyThat(@() mergestructs(S, T), IssuesWarnings( ...
+            {'mergestructs:commonfield'}, 'RespectingCount', true))
+      end
+      function mergeScalarKeepsFirstAndCellValues(testCase)
+         % Scalar inputs keep S values and add cell-valued fields unchanged.
+         S = struct('a', 1);
+         T = struct('a', 9, 'c', {{1, 'x'}});
+         expected = struct('a', 1, 'c', {{1, 'x'}});
+         returned = testCase.verifyWarning(@() mergestructs(S, T), ...
+            'mergestructs:commonfield');
+         testCase.verifyEqual(returned, expected)
+      end
    end
 end
