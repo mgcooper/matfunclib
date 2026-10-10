@@ -41,17 +41,18 @@ function S = mergestructs(S, T)
    f = fieldnames(T);
    T = rmfield(T, f(cellfun(@(name) checkfield(S, name), f)));
 
-   % try scalar merge, catch non-scalar
+   % Merge a non-empty array S element by element. Octave gives its struct
+   % assignment errors no identifier, so the dispatch tests the shape of S.
+   if ~isscalar(S) && ~isempty(S)
+      S = mergenonscalarstructs(S,T);
+      return
+   end
+
+   % try scalar merge; an empty S or T has no values to assign, so a
+   % failed assignment keeps S
    try
       S = mergescalarstructs(S,T);
-   catch ME
-      if strcmp(ME.identifier,'MATLAB:scalarStrucRequired')
-         try
-            S = mergenonscalarstructs(S,T);
-         catch ME
-            rethrow(ME)
-         end
-      end
+   catch
    end
 end
 

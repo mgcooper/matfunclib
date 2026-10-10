@@ -128,5 +128,44 @@ classdef testStructOperations < matlab.unittest.TestCase
          testCase.verifyError(@() mergestructs(struct('a', 1), {1}), ...
             'mergestructs:invalidType')
       end
+      function mergeArraysUnderOctave(testCase)
+         % Octave gives struct assignment errors no identifier, so the
+         % array merge must not depend on one. A child octave-cli runs the
+         % same case as mergeKeepsFirstValuesForArrays.
+         [status, out] = system("command -v octave-cli");
+         exe = strtrim(string(out));
+         testCase.assumeTrue(status == 0 && strlength(exe) > 0, ...
+            "octave-cli is not installed, so the Octave merge cannot run")
+
+         % The child prints each result and a marker after the last one.
+         folder = testCase.applyFixture( ...
+            matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+         script = [ ...
+            "S = struct('a', {1; 2});"; ...
+            "T = struct('a', {9; 8}, 'b', {3; 4});"; ...
+            "R = mergestructs(S, T);"; ...
+            "printf('size=%s\n', mat2str(size(R)));"; ...
+            "printf('a=%s\n', mat2str([R.a]'));"; ...
+            "printf('b=%s\n', mat2str([R.b]'));"; ...
+            "printf('child_done\n');"];
+         scriptFile = fullfile(folder, "child.m");
+         writelines(script, scriptFile)
+
+         % Warnings are off because the common field warns by design.
+         libstruct = fileparts(fileparts(mfilename('fullpath')));
+         command = """" + exe + """ --norc --eval ""addpath('" ...
+            + libstruct + "'); warning('off', 'all'); source('" ...
+            + scriptFile + "')""";
+         [status, out] = system(command);
+         out = string(out);
+
+         % A child that failed after printing a marker has still failed.
+         testCase.assertEqual(status, 0, ...
+            "octave-cli exited " + status + ": " + out)
+         testCase.assertSubstring(out, "child_done", out)
+         testCase.verifySubstring(out, "size=[2 1]", out)
+         testCase.verifySubstring(out, "a=[1;2]", out)
+         testCase.verifySubstring(out, "b=[3;4]", out)
+      end
    end
 end
