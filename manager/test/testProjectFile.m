@@ -72,8 +72,19 @@ classdef testProjectFile < matlab.unittest.TestCase
          % call, and it is the demanding case: closing the hub drops
          % manager from the path, so the generator has to restore the
          % path it started from before generating anything.
-         openProject(testCase.repoRoot);
+         hub = openProject(testCase.repoRoot);
+         before = projectmembers(hub);
          proj = projectfile("create");
+
+         % The member sets prove that the run changes no file. A library
+         % file without Project membership makes the generator add it,
+         % and this check names that file.
+         after = projectmembers(proj);
+         returned = setdiff(after, before);
+         testCase.verifyEmpty(returned, "projectfile added Project " + ...
+            "members; commit its resources/project files")
+         returned = setdiff(before, after);
+         testCase.verifyEmpty(returned, "projectfile removed Project members")
 
          returned = string(proj.RootFolder);
          expected = testCase.repoRoot;
@@ -150,4 +161,14 @@ classdef testProjectFile < matlab.unittest.TestCase
          testCase.verifyEqual(returned, expected)
       end
    end
+end
+
+function members = projectmembers(hub)
+   %PROJECTMEMBERS Sorted member paths of the hub and every reference.
+   %
+   %  The hub's own members and those of each referenced Project form one
+   %  column, so two calls compare with setdiff.
+   refs = arrayfun(@(ref) listprojectfiles(ref.Project), ...
+      hub.ProjectReferences, "UniformOutput", false);
+   members = sort([listprojectfiles(hub); vertcat(refs{:})]);
 end
