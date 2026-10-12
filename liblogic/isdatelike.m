@@ -34,7 +34,7 @@ function varargout = isdatelike(X, varargin)
    %     'posixtime'
    %
    % [tf, datetype] = isdatelike(now, 'dum')
-   % Error using isdatelike
+   % Error using todatetime
    % Expected input number 2, datetype, to match one of these values:
    % 'datenum', 'excel', 'excel1904', 'juliandate', 'modifiedjuliandate',
    % 'posixtime', 'yyyymmdd', 'ntp', 'ntfs', '.net', 'tt2000', 'epochtime'
@@ -52,23 +52,18 @@ function varargout = isdatelike(X, varargin)
    catch
    end
 
+   % Flatten X so finite checks return one flag, including empty date arrays.
    notInfinite = false;
    try
-      notInfinite = all(~isinf(X));
+      notInfinite = all(~isinf(X(:)));
    catch
-   end
-   % This occurs when X is an empty object e.g. datetime.empty()
-   if isempty(notInfinite)
-      notInfinite = true;
    end
 
    if notStructOrCell && notInfinite
 
-      % if X is an empty datetime, this will produce a 1x0 empty logical, like
-      % the notInfinite case, but here, the "if tf" will be false, and it will
-      % go to isdatetime(X) and tf = true.
+      % NaT and empty native date arrays retain their class and return one flag.
       try
-         tf = isnat(X);
+         tf = all(isnat(X(:)));
       catch
       end
 
@@ -85,7 +80,8 @@ function varargout = isdatelike(X, varargin)
          tf = false;
 
       else
-         [~, tf, whichtype] = todatetime(X);
+         % Let todatetime parse and validate the requested date type.
+         [~, tf, whichtype] = todatetime(X, varargin{:});
       end
    end
 
