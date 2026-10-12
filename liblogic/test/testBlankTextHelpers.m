@@ -39,6 +39,15 @@ classdef testBlankTextHelpers < matlab.unittest.TestCase
          testCase.verifyFalse(isscalartext(string.empty(0, 0)));
       end
 
+      function testIsscalartextShapesAndTypes(testCase)
+         % Scalar text describes type and shape, including missing strings.
+         values = {'abc', "abc", string(missing), ['a'; 'b'], ...
+            ['ab'; 'cd'], ["a", "b"], {'abc'}, 0, struct()};
+         expected = [true, true, true, false, false, false, false, false, false];
+         returned = cellfun(@isscalartext, values);
+         testCase.verifyEqual(returned, expected)
+      end
+
       function testIsblankpartTreatsBlankTextAndEmptyCellsAsBlank(testCase)
          testCase.verifyPredicate(@isblankpart, { ...
             '', ...
