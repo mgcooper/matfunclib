@@ -1,5 +1,5 @@
 function varargout = figontop( figureHandle, isOnTop )
-   %FIGONTOP allows to trigger figure's "Always On Top" state
+   %FIGONTOP Set or query the figure's always-on-top state.
    %
    %% INPUT ARGUMENTS:
    %
@@ -16,15 +16,14 @@ function varargout = figontop( figureHandle, isOnTop )
    % * WasOnTop = figontop(...);       - returns boolean value "if figure WAS on top"
    % * isOnTop = figontop(hfigure,[])  - get "if figure is on top" property
    %
-   % For Matlab windows, created via `hf=uifigure()` use `uifigureOnTop()`, see:
-   % https://www.mathworks.com/matlabcentral/fileexchange/73134-uifigureontop
+   % Native WindowStyle supports figure and uifigure windows. See:
+   % https://www.mathworks.com/help/matlab/ref/matlab.ui.figure.html
    %
    %% LIMITATIONS:
    %
-   % * java enabled
+   % * ordinary figure windows require MATLAB R2025a or later
    % * figure must be visible
-   % * figure's "WindowStyle" should be "normal"
-   % * figureHandle should not be casted to double, if using HG2 (R2014b+)
+   % * figure's "WindowStyle" must be "normal" or "alwaysontop"
    %
    %
    % Written by Igor
@@ -36,17 +35,6 @@ function varargout = figontop( figureHandle, isOnTop )
    % 2016.05.21 - another ishg2() checking mechanism
    % 2016.09.24 - fixed IsOnTop vs isOnTop bug
    % 2019.10.27 - link for uifigureOnTop; connected to github; renamed to "demo_"
-
-   %% mgc manage warnings
-
-   % Store the initial warning state
-   initialWarningState = warning;
-
-   % Create onCleanup object to restore warning state when function terminates
-   cleanupObj = onCleanup(@() warning(initialWarningState));
-
-   % Turn off the warning
-   warning('off','MATLAB:ui:javaframe:PropertyToBeRemoved');
 
    %% Parse Inputs
 
@@ -67,10 +55,12 @@ function varargout = figontop( figureHandle, isOnTop )
       '%s','Figure Must be Visible'...
       );
 
+   % Accept the native on-state so repeated calls can query or disable it.
+   style = get(figureHandle, 'WindowStyle');
    assert(...
-      strcmp('normal',get(figureHandle,'WindowStyle')),...
+      any(strcmp(style, {'normal', 'alwaysontop'})),...
       'figontop:FigWrongWindowStyle',...
-      '%s','WindowStyle Must be Normal'...
+      '%s','WindowStyle must be normal or alwaysontop'...
       );
 
    if ~exist('isOnTop','var'); isOnTop=true; end
@@ -85,56 +75,22 @@ function varargout = figontop( figureHandle, isOnTop )
       );
 
 
-   %% Pre-checks
-
-   error(javachk('swing',mfilename)) % Swing components must be available.
-
-
    %% Action
 
-   % Flush the Event Queue of Graphic Objects and Update the Figure Window.
-   drawnow expose
-
-   warnStruct=warning('off','MATLAB:HandleGraphics:ObsoletedProperty:JavaFrame');
-   jFrame = get(handle(figureHandle),'JavaFrame');
-   warning(warnStruct.state,'MATLAB:HandleGraphics:ObsoletedProperty:JavaFrame');
-
-   drawnow
-
-
-   if ishg2(figureHandle)
-      jFrame_fHGxClient = jFrame.fHG2Client;
-   else
-      jFrame_fHGxClient = jFrame.fHG1Client;
-   end
-
-
-   wasontop = jFrame_fHGxClient.getWindow.isAlwaysOnTop;
-
+   % Change only the window style; an empty flag preserves all figure state.
+   wasontop = strcmp(style, 'alwaysontop');
    if ~isempty(isOnTop)
-      jFrame_fHGxClient.getWindow.setAlwaysOnTop(isOnTop);
+      if isOnTop
+         set(figureHandle, 'WindowStyle', 'alwaysontop');
+      else
+         set(figureHandle, 'WindowStyle', 'normal');
+      end
    end
 
+   %% Parse Outputs
    if nargout == 1
       varargout{1} = wasontop;
    end
-end
-
-function tf = ishg2(figureHandle)
-   % There's a detailed discussion, how to check "if using HG2" here:
-   % http://www.mathworks.com/matlabcentral/answers/136834-determine-if-using-hg2
-   % however, it looks like there's no perfect solution.
-   %
-   % This approach, suggested by Cris Luengo:
-   % http://www.mathworks.com/matlabcentral/answers/136834#answer_156739
-   % should work OK, assuming user is NOT passing a figure handle, casted to
-   % double, like this:
-   %
-   %   hf=figure();
-   %   figontop(double(hf));
-   %
-
-   tf = isa(figureHandle,'matlab.ui.Figure');
 end
 
 % Copyright (c) 2016, Igor

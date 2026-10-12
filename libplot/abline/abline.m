@@ -36,6 +36,7 @@ function h = abline(varargin)
       return;
    end
 
+   % Consume the coefficient before forwarding native line options.
    if nargin == 1
       if max(size(args{:})) == 2
          slope = args{1}(1);
@@ -44,6 +45,7 @@ function h = abline(varargin)
          slope = args{1};
          intercept = 0;
       end
+      args = {};
    end
 
    if nargin >= 2                          % mgc changed ==2 to >=2
@@ -88,6 +90,8 @@ function h = abline(varargin)
    ylimits = get(ax,'Ylim');
 
    np = get(ancestor(ax,'Figure'),'NextPlot');
+   % Restore the caller's figure mode even when native options are invalid.
+   guard = onCleanup(@() set(ancestor(ax,'Figure'), 'NextPlot', np));
    set(ancestor(ax,'Figure'),'NextPlot','add');
 
    if all(isfinite(xlimits))
@@ -119,7 +123,7 @@ function h = abline(varargin)
       set(hh,'LineStyle','-',args{:});         % mgc added args{:}
    end
 
-   set(ancestor(ax,'Figure'),'NextPlot',np);
+   delete(guard);
 
 end
 
@@ -171,10 +175,6 @@ function h = mylsline(AX)
       ignore = ~isprop(hgh,'XData') | ~isprop(hgh,'YData');
       hgh(ignore) = [];
 
-      % decided not to use this method, instead its all done in the hh(k) loop
-      % below, but keeping just in case
-      % mgc - get the colors of the plotted scatter groups
-      chgh = cell2mat({hgh.CData});
    end
 
    % % decided not to use this method, instead its all done in the hh(k) loop
@@ -196,6 +196,8 @@ function h = mylsline(AX)
       warning(message('stats:lsline:NoLinesFound'));
       hlslines = [];
    else
+      % Allocate the row of returned handles before fitting each series.
+      hlslines = gobjects(1, numlines);
       for k = 1:length(hh)
          if isprop(hh(k),'ZData')
             zdata = get(hh(k),'ZData');
