@@ -61,8 +61,9 @@ function varargout = listfiles(folderlist, opts)
       opts.asstruct = false;
    end
 
-   % Create the list of files.
-   list = arraymap(@(folder) processOneFolder(folder, opts), folderlist);
+   % Create the list without requiring matfunclib in a stamped toolbox.
+   list = arrayfun(@(folder) processOneFolder(folder, opts), folderlist, ...
+      'UniformOutput', false);
 
    % Ensure the file list is a column vector in the requested format.
    if iscell(list)

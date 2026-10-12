@@ -9,6 +9,11 @@ function makecontents(varargin)
    %  one exists, before updating it. The backup file is saved in the same
    %  directory with the date appended to the filename.
    %
+   %  makecontents('-nobackup') updates without retaining a backup. Both modes
+   %  create missing indexes and restore an existing index if generation fails.
+   %  A generation failure raises after restoration, so build tasks cannot
+   %  report success for an incomplete index.
+   %
    % See also: updatecontents
 
    narginchk(0, 1)
@@ -40,6 +45,7 @@ end
 
 %% subfunction to handle each package folder individually
 function processOnePackage(thispkg, dobackup)
+   %PROCESSONEPACKAGE Generate one index while preserving it after a failure.
 
    % With "mfiles", true, this will return an empty list for docs/html folders.
    filelist = listfiles(thispkg, "aslist", true, ...
@@ -49,62 +55,53 @@ function processOnePackage(thispkg, dobackup)
       return
    end
 
-   % If there is no existing Contents file, try to make one
-   if ~any(strncmp(reverse(filelist), reverse('Contents.m'), 10))
-      try
-         makecontentsfile(char(thispkg))
-      catch
-      end
+   % Keep the original outside the package so the new index cannot list it.
+   % Register cleanup before copying so every error path owns its scratch file.
+   originalfile = fullfile(thispkg, 'Contents.m');
+   hadContents = isfile(originalfile);
+   tmpfile = tempname;
+   backupGuard = onCleanup(@() removeTemporaryFile(tmpfile));
+   if hadContents
+      copyfile(originalfile, tmpfile);
    end
 
-   % If an existing Contents file is found, update it.
-   if any(strncmp(reverse(filelist), reverse('Contents.m'), 10))
-      % Copy the current Contents to a temp file so it is not included as an
-      % entry in the new Contents.m file.
-      [bkfile, ogfile, tmpfile] = backupContentsFile(filelist);
-
-      % Try to update the Contents file.
-      success = true;
-      try
-         cdobj = withcd(thispkg); %#ok<NASGU>
-         updatecontents();
-      catch
-         success = false;
-         fprintf(2, ...
-            ['Error occurred while generating contents for package %s. ' ...
-            'Restoring the original Contents.m\n'], thispkg);
+   % The same writer creates missing indexes and updates existing ones. Restore
+   % an old index, or remove a partial new one, before propagating a failure.
+   originalFolder = pwd;
+   folderGuard = onCleanup(@() cd(originalFolder));
+   cd(thispkg);
+   try
+      updatecontents();
+   catch exception
+      if hadContents
+         copyfile(tmpfile, originalfile);
+      elseif isfile(originalfile)
+         delete(originalfile);
       end
-
-      % If successful, copy the tmpfile to the backupfile.
-      if success == true
-         if dobackup
-            cleanupfun(tmpfile, bkfile)
-         end
-      else
-         % If not successful, restore the original file.
-         cleanupfun(tmpfile, ogfile)
-      end
-   else
-      % No file found
+      rethrow(exception)
    end
+   clear folderGuard
+
+   % Retain the prior contents only when requested; the cleanup guard removes
+   % the disposable copy in -nobackup mode and after failed generation.
+   if hadContents && dobackup
+      backupname = fullfile(thispkg, backupfile('Contents.m'));
+      movefile(tmpfile, backupname);
+   end
+   clear backupGuard
 end
 %% local functions
-function [bkfile, ogfile, tmpfile] = backupContentsFile(filelist)
-   % Move the existing Contents.m file to a tempfile and create a backup
-   % filename. If -backup option is passed to the main function, the original
-   % file is copied to the backup file name after successful generation of the
-   % new Contents.m file. If the generation is not successful, the tempfile is
-   % copied back to the original Contents.m file.
-   ifile = strncmp(reverse(filelist), reverse('Contents.m'), 10);
-   tmpfile = tempfile('fullpath');
-   bkfile = backupfile('Contents.m');
-   ogfile = filelist(ifile);
-   bkfile = fullfile(fileparts(ogfile), bkfile);
-   movefile(ogfile, tmpfile)
-end
+function removeTemporaryFile(tmpfile)
+   %REMOVETEMPORARYFILE Remove only this generation's remaining scratch copy.
 
-function cleanupfun(tmpfile, destinationfile)
-   movefile(tmpfile, destinationfile);
+   arguments
+      tmpfile (1,:) char
+   end
+
+   % Successful backup mode moves the file; other paths leave it for cleanup.
+   if isfile(tmpfile)
+      delete(tmpfile);
+   end
 end
 %% oncleanup object
 
