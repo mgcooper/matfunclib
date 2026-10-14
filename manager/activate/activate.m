@@ -1,7 +1,10 @@
 function varargout = activate(tbname, varargin)
-   %ACTIVATE Add toolbox to path and make it the working directory.
+   %ACTIVATE Add registered toolbox or project paths.
    %
    %  activate(TBNAME) activates toolbox TBNAME.
+   %  activate(PROJNAME, 'asproject', true) puts checkout code first.
+   %  Set 'pathloc', '-end' to append; 'except' skips matching folders.
+   %  The 'goto' posthook changes the working folder. No Project is opened.
    %
    % See also: addtoolbox, isactive
 
@@ -11,10 +14,17 @@ function varargout = activate(tbname, varargin)
 
    % MAIN FUNCTION
    if asproject
+      % Restore failed activations that replaced only part of the search path.
+      oldpath = path;
       try
          tbxpath = getprojectfolder(tbname);
-         addprojectpaths(tbname);
-         pathadd(tbxpath);
+         % Refresh entries so cached namespace calls follow the requested order.
+         % Bind the helper before a checkout can remove its own library paths.
+         addpaths = @pathadd;
+         addpaths(tbxpath, true, pathloc, except);
+         newpath = path;
+         addpaths(tbxpath, true, pathloc, except, 'rmpath', true);
+         path(newpath);
          if strcmp(postset, "goto")
             cd(tbxpath);
          end
@@ -25,6 +35,7 @@ function varargout = activate(tbname, varargin)
          end
          return
       catch e
+         path(oldpath);
          rethrow(e)
       end
    end
@@ -156,6 +167,10 @@ function [tbname, except, pathloc, posthook, silent, asproject] = ...
    posthook = char(parser.Results.posthook);
    silent = parser.Results.silent;
    asproject = parser.Results.asproject;
+   % Explicit project activation selects checkout code unless told to append.
+   if asproject && any(strcmp(parser.UsingDefaults, 'pathloc'))
+      pathloc = '-begin';
+   end
 end
 
 function tf = validPostHook(x)
