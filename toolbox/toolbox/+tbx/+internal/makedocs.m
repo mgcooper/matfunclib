@@ -1,142 +1,182 @@
 function makedocs(varargin)
    %MAKEDOCS Publish toolbox documentation as html files.
    %
+   %  tbx.internal.makedocs()
+   %  tbx.internal.makedocs('docpages', 'functions')
+   %  tbx.internal.makedocs(Parts=["docpages", "functions"])
+   %  tbx.internal.makedocs(M2htmlPath=FOLDER, Template=NAME)
    %
-   % Note: If the repo is configured to publish from docs/ the default action
-   % publishes index.html using jekyll. For custom builds, use a .nojekyll file
+   % Parts selects docpages, demos, functions or docsearch; the default builds
+   % all four. Docpages publishes every M-file in toolbox/docs. Demos exports
+   % the live scripts and converts them to Octave-compatible M-files.
+   % Functions uses m2html, and docsearch indexes the resulting help pages.
    %
-   % Publish options:
-   % docs pages
-   % demos
-   % function docs
-   % re-build docsearch database
+   % M2htmlPath names the folder holding m2html.m. An empty value uses
+   % M2HTML_PATH, then m2html on the MATLAB path. Template defaults to the
+   % generic blue template shipped with m2html. A project template under
+   % toolbox/docs/templates/m2html/NAME is copied into m2html's templates
+   % folder before use. That copy writes outside the project.
    %
-   % See also:
-   
-   % TODO: generate 
+   % Note: if the repo publishes from docs/, the default action publishes
+   % index.html using Jekyll. Use a .nojekyll file for custom builds.
+   % GettingStarted.html is also copied to the project's docs/index.html.
+   % Each published page keeps the first of pixel-equal PNGs, including an
+   % intentional identical repeat. Distinct colors and transparency remain.
+   %
+   % See also: publish, export, builddocsearchdb, convertlivescripts
 
-   % Retrieve the package namespace folder
+   %% Parse inputs
+
+   % Use inputParser once and keep positional part selectors.
+   validparts = {'docpages', 'demos', 'functions', 'docsearch'};
+   ispart = cellfun(@(arg) (ischar(arg) || ...
+      (isstring(arg) && isscalar(arg))) && ...
+      any(strcmp(arg, validparts)), varargin);
+   firstoption = find(~ispart, 1);
+   if isempty(firstoption)
+      firstoption = numel(varargin) + 1;
+   end
+   parts = validparts;
+   if firstoption > 1
+      parts = varargin(1:firstoption-1);
+   end
+   textscalar = @(arg) (ischar(arg) && (isrow(arg) || isempty(arg))) || ...
+      (isstring(arg) && isscalar(arg));
+   parser = inputParser;
+   parser.FunctionName = mfilename;
+   parser.PartialMatching = false;
+   addParameter(parser, 'Parts', parts);
+   addParameter(parser, 'M2htmlPath', '', textscalar);
+   addParameter(parser, 'Template', 'blue', textscalar);
+   parse(parser, varargin{firstoption:end});
+   opts = parser.Results;
+   parts = string(opts.Parts);
+   parts = parts(:);
+   mustBeMember(parts, string(validparts))
+   mustBeNonzeroLengthText(opts.Template)
+
+   %% Set paths
+
+   % The package helpers locate the stamped toolbox without a fixed namespace.
    [~, pkgfolder] = mpackagename();
-
-   % Parse optional arguments
-   validopts = {'docpages', 'demos', 'functions', 'docsearch'};
-   narginchk(0, numel(validopts))
-
-   % If no input, build all docs
-   if nargin == 0
-      varargin = validopts;
+   tbxpath = toolboxpath();
+   demopath = fullfile(tbxpath, 'demos');
+   docspath = fullfile(tbxpath, 'docs');
+   htmlpath = fullfile(docspath, 'html');
+   indexpath = fullfile(projectpath(), 'docs');
+   m2htmlpath = fullfile(htmlpath, 'm2html');
+   if any(parts == "docpages")
+      assert(isfolder(docspath), 'makedocs:docsNotFound', ...
+         'The docs folder is missing: %s', docspath)
+   end
+   if ~isfolder(htmlpath)
+      mkdir(htmlpath)
    end
 
-   % Convert to a struct array of logical flags
-   opts = cell2struct(num2cell(cellfun(@(arg) ismember(arg, varargin), ...
-      validopts)), validopts, 2);
+   % publish reads sources from the path; restore it on success or failure.
+   oldpath = path;
+   restorepath = onCleanup(@() path(oldpath));
+   if isfolder(docspath)
+      addpath(docspath)
+   end
+   mpubopts = struct('format', 'html', 'outputDir', htmlpath, ...
+      'useNewFigure', false);
 
-   % Set paths to the toolbox folder, docs, demos, and html folders
-   demopath = fullfile(toolboxpath(), 'demos');
-   docspath = fullfile(toolboxpath(), 'docs');
-   htmlpath = fullfile(toolboxpath(), 'docs', 'html');
-   indexpath = fullfile(projectpath(), 'docs');
+   %% Publish live scripts as demo HTML files and Octave-compatible M-files
 
-   % Nest m2html/ in html/ to distinguish it from stuff published using matlab
-   m2htmlpath = fullfile(htmlpath, 'm2html');
-
-   % matlab publish opts
-   mpubopts = struct( ...
-      'format', 'html', ...
-      'outputDir', htmlpath, ...
-      'useNewFigure', false ...
-      );
-
-   % Do some checks before proceeding
-   assert(isfolder(docspath), 'docs folder is missing')
-   assert(isfolder(demopath), 'demo folder is missing')
-   assert(isfolder(htmlpath), 'html folder is missing')
-   assert(isfolder(m2htmlpath), 'm2html folder is missing')
-
-   %% publish live scripts as demo html files and octave-compatible mfiles
-
-   if opts.demos
+   if any(parts == "demos")
+      % Preserve live-script export and the existing conversion/backup behavior.
+      assert(isfolder(demopath), 'makedocs:demosNotFound', ...
+         'The demos folder is missing: %s', demopath)
       filelist = dir(fullfile(demopath, '*.mlx'));
-
       for n = 1:numel(filelist)
          demofile = fullfile(filelist(n).folder, filelist(n).name);
          [~, filename] = fileparts(demofile);
-         htmlfile = fullfile(htmlpath, [filename '.html']);
-
-         export(demofile, htmlfile);
+         export(demofile, fullfile(htmlpath, [filename '.html']));
       end
-
-      % To convert to m-files, use convertlivescripts
       convertlivescripts();
    end
 
-   %% build a doc search database
+   %% Publish the example documentation using publish
 
-   if opts.docsearch == true
-      builddocsearchdb(htmlpath)
-   end
-
-   %% publish the example documentation using publish
-   
-   % TODO: accept docslist or generate it from expected location, and check for
-   % alternate spelling/location or prescribed gettingStarted file
-
-   if opts.docpages == true
-
-      % publish the standard docs using matlab's publish
-      for n = 1:numel(docslist)
-         publish(fullfile(docspath, docslist{n}), mpubopts);
+   if any(parts == "docpages")
+      % Discover shared documentation sources without a project-specific roster.
+      sources = dir(fullfile(docspath, '*.m'));
+      for n = 1:numel(sources)
+         htmlfile = publish(fullfile(sources(n).folder, sources(n).name), mpubopts);
+         droprepeatedimages(htmlfile)
       end
 
-      % for github actions the landing page must be saved as docs/index.html
-      % where docs/ is at the top-level.
-      if isfile(fullfile(htmlpath, 'GettingStarted.html'))
-         copyfile( ...
-            fullfile(htmlpath, 'GettingStarted.html'), ...
-            fullfile(indexpath, 'index.html'));
+      % GitHub builds read the landing page from the project's top-level docs/.
+      landing = fullfile(htmlpath, 'GettingStarted.html');
+      if isfile(landing)
+         if ~isfolder(indexpath)
+            mkdir(indexpath)
+         end
+         copyfile(landing, fullfile(indexpath, 'index.html'));
       end
    end
 
-   %% publish the function documentation using m2html
+   %% Publish the function documentation using m2html
 
-   if opts.functions == true
+   if any(parts == "functions")
+      % Resolve m2html before entering the toolbox folder.
+      folder = char(opts.M2htmlPath);
+      if isempty(folder)
+         folder = getenv('M2HTML_PATH');
+      end
+      if isempty(folder)
+         folder = fileparts(which('m2html'));
+      end
+      if isempty(folder) || ~isfile(fullfile(folder, 'm2html.m'))
+         error('makedocs:m2htmlNotFound', ...
+            ['m2html.m was not found. Pass M2htmlPath, set M2HTML_PATH, ' ...
+            'or add m2html to the MATLAB path.'])
+      end
+      [~, attributes] = fileattrib(folder);
+      folder = attributes.Name;
+      addpath(folder)
 
-      % activate m2html
-      try
-         activate m2html_rochefort
-      catch e
-         rethrow(e)
+      % m2html reads template names from its own templates folder.
+      name = char(opts.Template);
+      if contains(name, {'/', '\'}) || any(strcmp(name, {'.', '..'}))
+         error('makedocs:invalidTemplate', 'Template must name one folder.')
+      end
+      shipped = fullfile(docspath, 'templates', 'm2html', name);
+      target = fullfile(folder, 'templates', name);
+      if isfolder(shipped)
+         copyfile(shipped, target, 'f');
+      end
+      if ~isfolder(target)
+         error('makedocs:templateNotFound', ...
+            'No project or m2html template folder named %s.', name)
       end
 
-      % run m2html from the project base directory (one dir above this one)
-      job = withcd(toolboxpath()); %#ok<NASGU>
-
-      % note that m2html uses relative paths. generate a list of dirs to ignore.
-      alldirs = dir(pwd());
-      alldirs = alldirs([alldirs.isdir]);
-      alldirs(strncmp({alldirs.name}, '.', 1) & strlength({alldirs.name})<3) = [];
-      ignored = {alldirs(~ismember({alldirs.name}, pkgfolder)).name};
-
-      % folder containing code to generate documentation
-      mfilepath = fullfile(pkgfolder);
-
+      % Relative namespace paths let m2html mirror only public source files.
       if ~isfolder(m2htmlpath)
          mkdir(m2htmlpath)
       end
-
+      job = withcd(tbxpath);
       m2html( ...
-         'mfiles', mfilepath, ...             % source dir where the files live
-         'htmldir', m2htmlpath, ...           % dest dir where the html files go
-         'recursive', 'off', ...              % recurse through the source dir
-         'source', 'on', ...                  % include source code or not
-         'download', 'off', ...               % include link to download each file
-         'syntaxHighlighting', 'on', ...      % source code syntax hightlight
-         'globalHypertextLinks', 'off', ...   % hyperlinks among other matlab folders
-         'graph', 'on', ...                   % graphviz dependency graph
-         'indexFile', 'function_index', ...   % basename of the HTML index file
-         'template', 'blue2_baseflow', ...        % other template
-         'ignored', ignored, ...              % dirs to ignore
-         'verbose', 'on' ...
-         );
+         'mfiles', pkgfolder, ...             % public namespace source folder
+         'htmldir', m2htmlpath, ...           % separate generated function pages
+         'recursive', 'off', ...             % exclude private and nested packages
+         'source', 'on', ...                 % include function source code
+         'download', 'off', ...              % omit links to source downloads
+         'syntaxHighlighting', 'on', ...     % show MATLAB syntax in source pages
+         'globalHypertextLinks', 'off', ...  % avoid links outside this namespace
+         'graph', 'on', ...                  % preserve the Graphviz dependency graph
+         'indexFile', 'function_index', ...  % function index basename
+         'template', name, ...               % selected m2html template
+         'verbose', 'on');
+      delete(job)
    end
+
+   %% Build a doc search database
+
+   % Search must index the pages generated by every selected part above.
+   if any(parts == "docsearch")
+      builddocsearchdb(htmlpath)
+   end
+   delete(restorepath)
 end

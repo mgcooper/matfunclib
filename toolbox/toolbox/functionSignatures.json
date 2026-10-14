@@ -79,7 +79,10 @@
    {
       "inputs":
       [
-         {"name":"option", "type":["choices={'docpages', 'demos', 'functions', 'docsearch'}"]}
+         {"name":"option", "kind":"ordered", "type":["choices={'docpages', 'demos', 'functions', 'docsearch'}"]},
+         {"name":"Parts", "kind":"namevalue", "type":["char", "string", "cell"]},
+         {"name":"M2htmlPath", "kind":"namevalue", "type":["char", "string", "scalar"]},
+         {"name":"Template", "kind":"namevalue", "type":["char", "string", "scalar"]}
       ],
       "description":"Publish toolbox documentation as html files"
    },
