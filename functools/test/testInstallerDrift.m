@@ -1,5 +1,5 @@
 classdef testInstallerDrift < matlab.unittest.TestCase
-   %TESTINSTALLERDRIFT Drift detection for the installRequiredFiles copies.
+   %TESTINSTALLERDRIFT Drift checks for installRequiredFiles and stamped helpers.
    %
    % The canonical installer is functools/installRequiredFiles.m. The
    % template copy at toolbox/toolbox/+tbx/+internal/installRequiredFiles.m
@@ -10,18 +10,23 @@ classdef testInstallerDrift < matlab.unittest.TestCase
    % originals byte for byte. The private withcd.m must equal
    % libsys/withcd.m byte for byte.
    %
+   % The manager-util and template private isoctave copies must equal
+   % liblogic/isoctave.m byte for byte, including trailing newlines.
+   % Their checks read raw bytes without the installer normalization below.
+   % An isolated template call also checks private helper resolution.
+   %
    % The suite compares the stamped consumer copies (activelayer, grace,
    % groupstats, hydrobasins, icemodel, merra2, nid) the same way and
    % prints their deltas as a diagnostic report. That report never fails a
    % test: matfunclib-juq.12 re-stamps those copies and enforces zero drift
    % afterwards (matfunclib-juq.46).
    %
-   % Drift is measured on ordered line sequences. Two files agree only when
-   % they hold the same lines in the same order and count; only trailing
-   % blank lines are ignored. Applying the carve-out to the canonical text
-   % gives the expected template text. The template copy must equal that
-   % text. A consumer copy passes the diagnostic when it equals either the
-   % canonical text or that expected template.
+   % Installer drift uses ordered line sequences. Two files agree only when
+   % they hold the same lines in the same order and count.
+   % The checker ignores only trailing blank lines. Applying the carve-out
+   % to the canonical text gives the expected template text. The template copy
+   % must equal that text. A consumer copy passes the diagnostic when it
+   % equals either the canonical text or that expected template.
 
    properties (Constant)
       % The carve-out, as ordered pairs of canonical lines and the template
@@ -116,6 +121,13 @@ classdef testInstallerDrift < matlab.unittest.TestCase
       repoRoot string
       canonicalFile string
       templateFile string
+   end
+
+   properties (TestParameter)
+      % Both private destinations must reject the same appended-byte defect.
+      IsoctaveCopy = struct( ...
+         'manager', "manager/util/private/isoctave.m", ...
+         'template', "toolbox/toolbox/+tbx/+internal/private/isoctave.m")
    end
 
    methods (TestClassSetup)
@@ -234,9 +246,112 @@ classdef testInstallerDrift < matlab.unittest.TestCase
             residual = againstCanonical;
          end
       end
+
+      function requireByteIdentity(canonicalFile, copyFile)
+         %REQUIREBYTEIDENTITY Reject any changed byte in a stamped helper.
+         % Read both files without line normalization so added newlines fail.
+         expected = testInstallerDrift.readBytes(canonicalFile);
+         returned = testInstallerDrift.readBytes(copyFile);
+         if ~isequal(returned, expected)
+            error('installerDrift:isoctaveMismatch', ...
+               'The isoctave copy differs from its canonical file: %s', ...
+               copyFile)
+         end
+      end
+
+      function bytes = readBytes(filename)
+         %READBYTES Preserve every byte for the strict helper comparison.
+         % Close the file after a failed read as well as after success.
+         [fid, message] = fopen(filename, 'rb');
+         if fid < 0
+            error('installerDrift:fileOpen', ...
+               'Cannot read %s: %s', filename, message)
+         end
+         cleanup = onCleanup(@() fclose(fid));
+         bytes = fread(fid, Inf, '*uint8');
+         clear cleanup
+      end
    end
 
    methods (Test)
+      function testIsoctaveCopyIsByteIdentical(testCase, IsoctaveCopy)
+         %TESTISOCTAVECOPYISBYTEIDENTICAL Check the two actual private copies.
+         % Use the same checker as the altered-copy case so its failure matters.
+         canonical = fullfile(testCase.repoRoot, "liblogic", "isoctave.m");
+         copy = fullfile(testCase.repoRoot, IsoctaveCopy);
+         testCase.verifyWarningFree(@() ...
+            testInstallerDrift.requireByteIdentity(canonical, copy))
+      end
+
+      function testIsoctaveAppendedByteIsDrift(testCase, IsoctaveCopy)
+         %TESTISOCTAVEAPPENDEDBYTEISDRIFT Reject a changed private copy.
+         import matlab.unittest.fixtures.TemporaryFolderFixture
+
+         % Copy the real destination into owned scratch before changing bytes.
+         fixture = testCase.applyFixture(TemporaryFolderFixture);
+         canonical = fullfile(testCase.repoRoot, "liblogic", "isoctave.m");
+         copy = fullfile(fixture.Folder, IsoctaveCopy);
+         mkdir(fileparts(copy))
+         copyfile(fullfile(testCase.repoRoot, IsoctaveCopy), copy);
+         testCase.assertWarningFree(@() ...
+            testInstallerDrift.requireByteIdentity(canonical, copy))
+
+         % A trailing LF must fail even though the installer checker ignores it.
+         [fid, message] = fopen(copy, 'ab');
+         testCase.assertGreaterThanOrEqual(fid, 0, message)
+         cleanup = onCleanup(@() fclose(fid));
+         fwrite(fid, uint8(10), 'uint8');
+         clear cleanup
+         expected = 'installerDrift:isoctaveMismatch';
+         testCase.verifyError(@() ...
+            testInstallerDrift.requireByteIdentity(canonical, copy), expected)
+      end
+
+      function testTemplateResolvesPrivateIsoctave(testCase)
+         %TESTTEMPLATERESOLVESPRIVATEISOCTAVE Run an actual portable entry point.
+         import matlab.unittest.fixtures.PathFixture
+         import matlab.unittest.fixtures.TemporaryFolderFixture
+
+         % Copy only the actual closure needed for a dotted filename argument.
+         fixture = testCase.applyFixture(TemporaryFolderFixture);
+         savedPath = path;
+         savedFolder = pwd;
+         testCase.addTeardown(@path, savedPath);
+         testCase.addTeardown(@cd, savedFolder);
+         testCase.addTeardown(@() clear('tbx.internal.buildpath', 'isoctave'));
+         cd(fixture.Folder)
+         toolbox = fullfile(pwd, 'toolbox');
+         internal = fullfile(toolbox, '+tbx', '+internal');
+         mkdir(fullfile(internal, 'private'))
+         source = fullfile(testCase.repoRoot, 'toolbox', 'toolbox', ...
+            '+tbx', '+internal');
+         copyfile(fullfile(source, 'buildpath.m'), internal);
+         helpers = ["toolboxpath", "isoctave"];
+         for helper = helpers
+            copyfile(fullfile(source, 'private', helper + ".m"), ...
+               fullfile(internal, 'private'));
+         end
+
+         % Remove public helpers so only the shipped private copy can serve it.
+         restoredefaultpath
+         % Keep this test class available without restoring public helpers.
+         addpath(fullfile(testCase.repoRoot, 'functools', 'test'))
+         testCase.applyFixture(PathFixture(toolbox));
+         clear('tbx.internal.buildpath', 'isoctave')
+         rehash
+         returned = string(which('isoctave'));
+         expected = "";
+         testCase.assertEqual(returned, expected)
+         returned = string(which('tbx.internal.buildpath'));
+         expected = string(fullfile(internal, 'buildpath.m'));
+         testCase.assertEqual(returned, expected)
+
+         % The known filename avoids folder enumeration and needs no test data.
+         returned = tbx.internal.buildpath("fixture.txt");
+         expected = fullfile(toolbox, 'fixture.txt');
+         testCase.verifyEqual(returned, expected)
+      end
+
       function testTemplateCopyMatchesCanonicalModuloCarveOut(testCase)
          % The real template copy equals the canonical with the carve-out
          % applied, line for line and in order.

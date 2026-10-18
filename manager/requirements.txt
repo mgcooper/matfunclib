@@ -5,26 +5,30 @@
 # localSourcePath=<matfunclib checkout>) resolves each entry under the
 # checkout. A relative path names one file even where the bare name has
 # several copies (isoctave.m, listfolders.m, rmdotfolders.m and
-# projectfile.m each exist twice in matfunclib). Write a file at the
+# projectfile.m have duplicate names). Write a file at the
 # checkout root as "./name.m" so it carries a folder part.
 #
 # The inventory command is
 #   getRequiredFiles('manager', referenceList='manager', ignoreList='manager/testbed')
 # with matfunclib on the path (matfunclib-juq.41; last run 2026-09-09:
-# 139 required files, 32 outside manager). This file lists the 31
-# shippable files manager needs at HEAD: the run's entries less
+# 139 required files, 32 outside manager). The September inventory listed
+# 31 shippable files: the run's entries less
 # libsys/getlatestfile.m (revertprojectdirectory lists its own
 # candidates) plus functools/foldscase.m (setprojectfiles),
 # functools/isundefinedfunction.m (the readers, writers and teardown)
 # and libsys/withcd.m (configureproject, added 2026-09-12).
+# D03 removes the isoctave entry from that inventory. Manager util callers
+# use manager/util/private/isoctave.m, leaving 30 listed external files.
 #
 # This list excludes: userpath.m (MATLAB's own, under matlabroot);
 # functools/testbed/pvpairs2struct.m (a testbed scratch file reached
 # through parseparampairs, not a shippable dependency); and the
-# template's private copy toolbox/toolbox/+tbx/+internal/private/isoctave.m,
-# which would land at the same destination name as liboctave/isoctave.m
-# (the installer keeps the first and warns
-# installRequiredFiles:duplicateName).
+# template's private copy toolbox/toolbox/+tbx/+internal/private/isoctave.m.
+# Historically that copy collided with liboctave/isoctave.m at the install
+# destination (the installer keeps the first and warns
+# installRequiredFiles:duplicateName). D03's canonical source is
+# liblogic/isoctave.m; the manager and template private copies must match it
+# byte-for-byte. Refresh them explicitly. Run testInstallerDrift.
 #
 # Note for any future vendoring: replacePackagePrefix calls isoctave
 # unqualified from inside a package, and a package function cannot
@@ -35,7 +39,9 @@
 #
 # Redesign DesignSpec settled decision 14 resolves this set by boot
 # order, not vendoring: manager/mconfig.m adds matfunclib to the path,
-# and manager vendors none of these files. This file is an inventory
+# and manager vendors none of these listed files. The private isoctave copy
+# is the sole named exception; it does not remove the sibling dependency.
+# Startup never refreshes copies. This file is an inventory
 # record, not an install input. See the inventory record at
 # .agents/plans/drafts/2026-09-09-juq.41-out-of-manager-inventory.md.
 #
@@ -51,7 +57,6 @@ liblogic/isnumericscalar.m
 liblogic/isscalartext.m
 liblogic/istextlike.m
 liblogic/notempty.m
-liboctave/isoctave.m
 libsys/clean.m
 libsys/fnamefromlist.m
 libsys/getlist.m

@@ -134,20 +134,45 @@ classdef testRegistrySafety < matlab.unittest.TestCase
          % not be misdiagnosed as an unreadable file. On a path holding
          % manager alone, the undefined isoctave helper once triggered
          % the backup fallback over good canonical data (2026-09-05
-         % incident). The test shadows isoctave with a throwing stub
-         % ahead of it on the path and requires the stub's error to
-         % surface even though canonical and a backup both exist.
+         % incident). The test copies the actual reader beside a throwing
+         % private isoctave stub. The stub's error must surface even though
+         % canonical and backup files both contain valid data.
+         import matlab.unittest.fixtures.PathFixture
          import matlab.unittest.fixtures.TemporaryFolderFixture
          expected = testCase.fixtureProjectList();
          writeprjdirectory(expected)
          writeprjdirectory(expected)   % second write backs up the first
+         canonical = fullfile(testCase.regDir, "projectdirectory.mat");
+         backup = dir(fullfile(testCase.regDir, "tp*.mat"));
+         testCase.assertNotEmpty(backup)
+         returned = load(canonical, 'projectlist');
+         testCase.assertEqual(returned.projectlist, expected)
+         returned = load(fullfile(backup(1).folder, backup(1).name), ...
+            'projectlist');
+         testCase.assertEqual(returned.projectlist, expected)
+
+         % A separate package selects the copied reader without shadowing
+         % the maintained reader or changing any other manager caller.
          tmp = testCase.applyFixture(TemporaryFolderFixture);
+         callerFolder = fullfile(tmp.Folder, "+isoctaveReaderFixture");
+         privateFolder = fullfile(callerFolder, "private");
+         mkdir(privateFolder)
+         managerFolder = fileparts(fileparts(mfilename("fullpath")));
+         copyfile(fullfile(managerFolder, "util", "readprjdirectory.m"), ...
+            fullfile(callerFolder, "readprjdirectory.m"));
          writelines(["function tf = isoctave()"; ...
+            "%ISOCTAVE Raise the helper error that the reader must preserve."; ...
             "error('fixture:isoctaveUnavailable', 'helper unavailable')"; ...
-            "end"], fullfile(tmp.Folder, "isoctave.m"));
-         testCase.addTeardown(@() rmpath(tmp.Folder))
-         addpath(tmp.Folder, '-begin')
-         testCase.verifyError(@() readprjdirectory(), ...
+            "end"], fullfile(privateFolder, "isoctave.m"));
+         testCase.applyFixture(PathFixture(tmp.Folder));
+
+         % Clear the fixture function before use and before its path and
+         % files are removed, so repeated suite runs cannot reuse it.
+         testCase.addTeardown( ...
+            @() clear('isoctaveReaderFixture.readprjdirectory'))
+         clear isoctaveReaderFixture.readprjdirectory
+         testCase.verifyError( ...
+            @() isoctaveReaderFixture.readprjdirectory(canonical), ...
             'fixture:isoctaveUnavailable')
       end
 

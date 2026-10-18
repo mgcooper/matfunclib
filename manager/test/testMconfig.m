@@ -217,6 +217,15 @@ classdef testMconfig < matlab.unittest.TestCase
 
          testCase.verifyError(@() mconfig(), ...
             'matfunclib:manager:mconfig:missingFunctionPath');
+
+         % These exports must precede the failed bootstrap because the
+         % Octave path filter reads both variables during a valid boot.
+         returned = getenv('MATLAB_FUNCTION_PATH');
+         expected = fullfile(emptyHome, 'MATLAB', 'projects', 'matfunclib');
+         testCase.verifyEqual(returned, expected)
+         returned = getenv('MATLAB_FEX_PATH');
+         expected = fullfile(emptyHome, 'MATLAB', 'projects', 'fexlib');
+         testCase.verifyEqual(returned, expected)
       end
 
       function testBootstrapAddsOnlyMissingFolders(testCase)

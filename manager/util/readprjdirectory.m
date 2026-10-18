@@ -25,11 +25,10 @@ function [projectlist, source] = readprjdirectory(projectdirectorypath)
 
    source = 'canonical';
 
-   % Resolve the Octave check before the try. isoctave lives outside
-   % manager (liboctave), so on a path holding manager alone it is
-   % undefined; inside the try that error was misdiagnosed as an
-   % unreadable canonical file and triggered the backup fallback over
-   % good data. Out here it errors loudly instead.
+   % Resolve the private Octave check before the try. A missing helper once
+   % triggered backup fallback over good data when isoctave lived outside
+   % manager. Helper failures must still propagate without being treated as
+   % an unreadable canonical file.
    inoctave = isoctave;
 
    % --- Attempt 1: canonical MAT file ---
