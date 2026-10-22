@@ -42,7 +42,7 @@ function choices = tablecompletions(tbl, options)
          % option should only ever be called from the functionSignatures file.
          choices = unique(tbl.(options.selectby));
          if iscategorical(choices)
-            if ~isordinal
+            if ~isordinal(choices)
                choices = string(choices);
             else
                choices = cat2double(choices);
