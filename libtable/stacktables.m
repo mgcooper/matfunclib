@@ -1,24 +1,31 @@
 function tblstack = stacktables(tbls, opts)
-   %STACKTABLES vertically concatenate tables.
+   %STACKTABLES Concatenate tables vertically or horizontally.
    %
    % Author: Matt Cooper
    %
    %
    % Based on tblvertcat by Sterling Baird (2020-09-05)
    %
-   % Description: vertically concatenate tables with different
-   % variables, filling in dummy values where necessary.
+   % Description: concatenate tables vertically by default, filling absent
+   % variables with missing values. Dimension=2 appends columns without joins.
    %
    % Inputs:
-   %  tbls - tables or timetables, each with a different number of rows and
-   %  same and/or different variables*
+   %  tbls - tables or timetables. Vertical inputs can have different row
+   %  counts and the same or different variables*. Horizontal inputs require
+   %  equal heights, matching row identities and unique variable names.
    %
    % Outputs:
-   %  tblout - vertically catenated table
+   %  tblout - concatenated table or timetable
    %
    % Usage:
    %  tblout = stacktables(tbl1,tbl2);
    %  tblout = stacktables(tbl1,tbl2,tbl3);
+   %  tblout = stacktables(tbl1,tbl2,Dimension=2);
+   %
+   % Dimension=1 fills absent variables and preserves input row order.
+   % Dimension=2 appends variables and requires equal ordered row identities.
+   % KeepUniqueProps=true retains custom properties from every input.
+   % MergeCustomProps=false retains the native result's custom properties.
    %
    % Example:
    %
@@ -45,6 +52,8 @@ function tblstack = stacktables(tbls, opts)
    % Notes:
    %  See https://www.mathworks.com/matlabcentral/answers/179290-merge-tables-with-different-dimensions
    %  and https://www.mathworks.com/matlabcentral/answers/410053-outerjoin-tables-with-identical-variable-names-and-unique-non-unique-keys
+   %  https://www.mathworks.com/matlabcentral/answers/1578750-merge-more-that-two-tables-together?s_tid=answers_rc1-3_p3_Topic
+   %  https://www.mathworks.com/matlabcentral/answers/1916745-join-multiple-tables-horizontally-can-have-duplicate-variables-in-which-some-tables-might-be-empt?s_tid=answers_rc1-3_p3_Topic
    %
    %  *variables of the same name must also be of the same datatype.
 
@@ -54,6 +63,8 @@ function tblstack = stacktables(tbls, opts)
    arguments(Input)
       opts.MergeCustomProps (1,1) logical = true
       opts.KeepRowNames (1,1) logical = true
+      opts.KeepUniqueProps (1,1) logical = true
+      opts.Dimension (1,1) double = 1
    end
 
    %% table properties
@@ -64,6 +75,20 @@ function tblstack = stacktables(tbls, opts)
    assert(all(cellfun(@istable, tbls)) || ...
       all(cellfun(@istimetable, tbls)), 'stacktables:MixedTypes', ...
       'Inputs must be all tables or all timetables.')
+   assert(ismember(opts.Dimension, [1 2]), 'stacktables:InvalidDimension', ...
+      'Dimension must be 1 or 2.')
+
+   % Horizontal composition must not join or rename input variables.
+   if opts.Dimension == 2
+      tblstack = horizontalTables(tbls, opts.KeepRowNames, ...
+         opts.MergeCustomProps);
+      if opts.MergeCustomProps
+         tblstack.Properties.CustomProperties = mergeCustomProps(tbls{:}, ...
+            Dimension=2, KeepUniqueProps=opts.KeepUniqueProps, ...
+            VariableNames=tblstack.Properties.VariableNames);
+      end
+      return
+   end
 
    % Get the number of tables and number of rows in each table
    N = length(tbls);
@@ -193,8 +218,60 @@ function tblstack = stacktables(tbls, opts)
          tbl.Properties.CustomProperties, sourceTables, 'UniformOutput', false);
 
       if any(~cellfun(@(props) isempty(fieldnames(props)), customProps))
-         tblstack.Properties.CustomProperties = mergeCustomProps(sourceTables{:});
+         % A duplicate-row-name column needs metadata like any new variable.
+         sourceNames = cellfun(@(tbl) tbl.Properties.VariableNames, ...
+            sourceTables, 'UniformOutput', false);
+         addedNames = setdiff(tblstack.Properties.VariableNames, ...
+            [sourceNames{:}], 'stable');
+         if ~isempty(addedNames)
+            added = array2table(zeros(0, numel(addedNames)), ...
+               'VariableNames', addedNames);
+            sourceTables = [sourceTables, {added}];
+         end
+         tblstack.Properties.CustomProperties = mergeCustomProps( ...
+            sourceTables{:}, Dimension=1, ...
+            KeepUniqueProps=opts.KeepUniqueProps, ...
+            VariableNames=tblstack.Properties.VariableNames);
       end
+   end
+end
+
+function returned = horizontalTables(tbls, keepRowNames, mergeProperties)
+   %HORIZONTALTABLES Check positional alignment before native concatenation.
+   names = cellfun(@(tbl) tbl.Properties.VariableNames, tbls, ...
+      'UniformOutput', false);
+   names = [names{:}];
+   assert(numel(unique(names)) == numel(names), ...
+      'stacktables:DuplicateVariables', ...
+      'Horizontal inputs must have unique combined variable names.')
+   assert(all(cellfun(@height, tbls) == height(tbls{1})), ...
+      'stacktables:HeightMismatch', ...
+      'Horizontal inputs must have equal heights.')
+
+   % Row labels cannot be discarded to conceal incompatible inputs.
+   if istimetable(tbls{1})
+      identities = cellfun(@(tbl) tbl.Properties.RowTimes, tbls, ...
+         'UniformOutput', false);
+   else
+      identities = cellfun(@(tbl) tbl.Properties.RowNames, tbls, ...
+         'UniformOutput', false);
+   end
+   assert(all(cellfun(@(value) isequal(value, identities{1}), identities)), ...
+      'stacktables:RowIdentityMismatch', ...
+      'Horizontal inputs must have identical ordered row names or times.')
+
+   % Leave custom-property validation to the explicit merge of the originals.
+   if mergeProperties
+      for k = 1:numel(tbls)
+         names = fieldnames(tbls{k}.Properties.CustomProperties);
+         if ~isempty(names)
+            tbls{k} = rmprop(tbls{k}, names);
+         end
+      end
+   end
+   returned = [tbls{:}];
+   if ~istimetable(returned) && ~keepRowNames
+      returned.Properties.RowNames = {};
    end
 end
 
