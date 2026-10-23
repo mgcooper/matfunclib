@@ -1,6 +1,20 @@
 {
    "_comment": "Copyright 2019-2026 Matt Cooper.",
 
+   "modelfit":
+   {
+      "inputs": [
+         {"name":"x", "kind":"required", "type":["numeric"]},
+         {"name":"y", "kind":"required", "type":["numeric", "vector"]},
+         {"name":"modeltype", "kind":"namevalue", "type":["char", "choices={'linear','quadratic','originline','trig','trigoffset','plane','general2nd','right','exponential','power','satgrowth'}"], "default":"'linear'"},
+         {"name":"fitmethod", "kind":"namevalue", "type":["char", "choices={'ols'}"], "default":"'ols'"},
+         {"name":"pickmethod", "kind":"namevalue", "type":["char", "choices={'auto'}"], "default":"'auto'"},
+         {"name":"weights", "kind":"namevalue", "type":["numeric", "vector"]},
+         {"name":"useax", "kind":"namevalue", "type":["char", "choices={'none'}"], "default":"'none'"},
+         {"name":"refpoints", "kind":"namevalue", "type":["numeric", "scalar"], "default":"NaN"}
+      ],
+      "outputs": [{"name":"Fit"}]
+   },
    "yorkfit":
    {
       "inputs":
