@@ -51,8 +51,8 @@ function rounded_parts = roundparts(parts, method, kwargs)
    %    quotas are rounded down and the remaining units go to the largest
    %    fractional remainders; exact ties retain the original member order.
    %    This preserves each feasible bin total. Empty or zero-weight bins remain
-   %    zero. If the selected method assigns such a bin a nonzero total, the
-   %    final sum can still differ from the target.
+   %    zero when their award is zero. A nonzero award for such a bin raises
+   %    roundparts:InfeasibleBinAward because no proportional allocation exists.
    %
    %    ROUNDED_PARTS = ROUNDPARTS(_, SUM=TOTAL) sets the target sum to TOTAL.
    %    Supply parts that sum to TOTAL before rounding. The default is 100.
@@ -109,6 +109,11 @@ function rounded_parts = roundparts(parts, method, kwargs)
                rounded_bin = hamilton_method(quotas, binned_parts(n));
             end
             rounded_parts(in) = rounded_bin;
+         elseif binned_sum == 0 && binned_parts(n) ~= 0
+            % Zero total weight cannot distribute a nonzero selected award.
+            error('roundparts:InfeasibleBinAward', ...
+               ['Cannot distribute award %g for bin %d ' ...
+               'with zero total weight.'], binned_parts(n), n);
          end
       end
       return
