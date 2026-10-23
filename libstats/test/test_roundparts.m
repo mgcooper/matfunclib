@@ -67,6 +67,34 @@ function testAdamsMethod(testCase)
    testCase.verifyEqual(returned, expected);
 end
 
+function testAdamsCustomTotal(testCase)
+   % The requested total controls how many rounded points are removed.
+   parts = [3.2; 2.8; 4];
+   returned = roundparts(parts, 'Adams', sum=10);
+   expected = [4; 3; 3];
+   testCase.verifyEqual(returned, expected);
+   testCase.verifyEqual(sum(returned), 10);
+end
+
+function testAdamsZeroSurplus(testCase)
+   % Integral parts must remain unchanged when no removal is required.
+   parts = [25; 25; 25; 25];
+   returned = roundparts(parts, 'Adams');
+   expected = [25; 25; 25; 25];
+   testCase.verifyEqual(returned, expected);
+   testCase.verifyEqual(sum(returned), 100);
+end
+
+function testAdamsBinningForwardsTotal(testCase)
+   % Bin awards must use the requested total before proportional distribution.
+   parts = [3.2; 2.8; 4];
+   binedges = [0; 3; 5];
+   returned = roundparts(parts, 'Adams', sum=10, binedges=binedges);
+   expected = [4; 2; 4];
+   testCase.verifyEqual(returned, expected);
+   testCase.verifyEqual(sum(returned), 10);
+end
+
 function testNonColumnInput(testCase)
    % Test 8: Ensure parts are treated as a column vector
    parts = [30.2, 20.8, 49.0];  % Row vector input

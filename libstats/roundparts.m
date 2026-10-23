@@ -4,6 +4,7 @@ function rounded_parts = roundparts(parts, method, kwargs)
    %    rounded_parts = ROUNDPARTS(parts)
    %    rounded_parts = ROUNDPARTS(parts, method)
    %    rounded_parts = ROUNDPARTS(parts, method, binedges=binedges)
+   %    rounded_parts = ROUNDPARTS(parts, method, sum=total)
    %
    %  Description:
    %
@@ -47,16 +48,22 @@ function rounded_parts = roundparts(parts, method, kwargs)
    %    each bin, round the bin sums to ensure they sum to 100%, and then
    %    distribute the rounded values back to the individual parts within each
    %    bin.
+   %    Each redistributed part is rounded independently, so the final sum can
+   %    differ from the target after binning.
+   %
+   %    ROUNDED_PARTS = ROUNDPARTS(_, SUM=TOTAL) sets the target sum to TOTAL.
+   %    Supply parts that sum to TOTAL before rounding. The default is 100.
    %
    %  Inputs:
    %
-   %    parts    - A vector of percentages that sum to 100% before rounding.
+   %    parts    - A vector of values that sum to the target before rounding.
    %    method   - (Optional) A string specifying the rounding method.
    %    binedges - (Optional) A vector specifying bin edges.
+   %    sum      - (Optional) Target sum for rounding (default 100).
    %
    %  Outputs:
    %
-   %    rounded_parts - A vector of rounded percentages summing to 100%.
+   %    rounded_parts - Rounded values; binning can change the final sum.
    %
    %  Example:
    %
@@ -144,13 +151,13 @@ function rounded_parts = webster_method(parts, total)
    rounded_parts = accumarray(idx, 1, [numel(parts), 1]);
 end
 
-function rounded_parts = adams_method(parts)
+function rounded_parts = adams_method(parts, total)
    % Initial rounding up
    ceiling_parts = ceil(parts);
    remainders = ceiling_parts - parts;
 
-   % Calculate how much needs to be removed to reach 100%
-   surplus = sum(ceiling_parts) - 100;
+   % Calculate how much needs to be removed to reach the requested total
+   surplus = sum(ceiling_parts) - total;
 
    % Sort indices by remainder (smallest to largest)
    [~, indices] = sort(remainders, 'ascend');
