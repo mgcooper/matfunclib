@@ -9,9 +9,7 @@ No matfunclib-specific override.
 
 ## Formatting
 
-- Indent with 3 spaces; no tabs.
-- Wrap lines around 80 columns; continue with `...` and indent the continuation.
-- Close every function with an explicit `end` (do not rely on implicit end-of-file).
+Use the shared MATLAB formatting rules in `STYLE.md`.
 
 ## Idioms and patterns
 
