@@ -6,7 +6,7 @@ function [pkgname, withplus] = mpackagename()
    %
    % See also: mpackagefolders
 
-   pkgname = fileparts(fileparts(fileparts(mfilename("fullpath"))));
-   [~, withplus] = fileparts(pkgname);
-   pkgname = strrep(withplus, '+', '');
+   % Share package discovery with toolboxpath so nested tooling stays aligned.
+   [~, withplus] = toolboxpath();
+   pkgname = withplus(2:end);
 end

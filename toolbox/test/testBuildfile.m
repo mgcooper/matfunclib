@@ -3,9 +3,9 @@ classdef testBuildfile < matlab.unittest.TestCase
    %
    % The plan case reads the buildfile from the project root, the way
    % buildtool discovers it, without side effects. Every other case
-   % runs against an owned temporary fixture (a clean synthetic
-   % project, or a copy of the template), so nothing is written under
-   % the checkout. All cases restore the path and close any Project
+   % runs against an owned temporary fixture: a clean synthetic project
+   % or a copy of the template. Those cases write nothing under the
+   % checkout. All cases restore the path and close any Project
    % they open (shared suite helper).
    %
    % The clean-fixture pipeline case runs buildtool("release"), which
@@ -25,9 +25,9 @@ classdef testBuildfile < matlab.unittest.TestCase
          testCase.Root = string(fileparts(fileparts( ...
             mfilename('fullpath'))));
 
-         % releasefile calls addpath on the shipped folder; put the
-         % path back after the class, and close any Project a case
-         % opens, so later suites see the state they started with.
+         % releasefile calls addpath on the shipped folder. Restore the path
+         % after the class. Close any Project a case opens so later suites
+         % see the state they started with.
          saved = path();
          testCase.addTeardown(@() path(saved));
          testCase.addTeardown(@() closetestproject(testCase.Root));
@@ -36,11 +36,11 @@ classdef testBuildfile < matlab.unittest.TestCase
 
    methods (Access = private)
       function root = makeCleanFixture(testCase, tmpFolder)
-         % A minimal clean project the whole pipeline can pass: root
-         % build files, one lint-clean shipped function in a
-         % namespace, the namespace-stamped internals releasefile
-         % dispatches to (the same rename stamping performs), an empty
-         % test folder, and a pinned version.
+         % The minimal clean project includes root build files and one
+         % lint-clean shipped function in a namespace. It includes the
+         % namespace-stamped internals that releasefile dispatches to;
+         % stamping performs the same rename. An empty test folder and
+         % pinned version complete the fixture that the whole pipeline can pass.
          root = fullfile(string(tmpFolder), "cleanproj");
          mkdir(fullfile(root, "toolbox", "+syn", "+internal"))
          mkdir(fullfile(root, "test"))
@@ -66,17 +66,17 @@ classdef testBuildfile < matlab.unittest.TestCase
    end
 
    methods (Test)
-      function testPlanHasTheFourTasks(testCase)
-         % The plan resolves from the project root with the check,
-         % test, contents, and release tasks, and the release task
-         % depends on check and test so packaging cannot skip them.
+      function testPlanHasIndependentDocsTask(testCase)
+         % The plan resolves from the project root with the check, test,
+         % contents, docs and release tasks. The release task depends on
+         % check and test so packaging cannot skip them.
          import matlab.unittest.fixtures.CurrentFolderFixture
          testCase.applyFixture(CurrentFolderFixture(testCase.Root));
 
          plan = buildfile();
 
          returned = sort(string({plan.Tasks.Name}));
-         expected = sort(["check", "test", "contents", "release"]);
+         expected = sort(["check", "test", "contents", "docs", "release"]);
          testCase.verifyEqual(returned, expected)
 
          returned = sort(string(plan("release").Dependencies));
@@ -169,10 +169,9 @@ classdef testBuildfile < matlab.unittest.TestCase
       end
 
       function testProjectfileCreatesAtItsOwnRoot(testCase)
-         % projectfile self-locates the project root as its own folder,
-         % so the created Project must be rooted exactly there (a stale
-         % two-level derivation would target the parent folder and
-         % still pass every other test).
+         % projectfile uses its own folder as the project root, so the created
+         % Project must use that folder. A stale two-level derivation would
+         % target the parent folder and still pass every other test.
          import matlab.unittest.fixtures.CurrentFolderFixture
          import matlab.unittest.fixtures.PathFixture
          import matlab.unittest.fixtures.TemporaryFolderFixture
@@ -200,10 +199,10 @@ classdef testBuildfile < matlab.unittest.TestCase
       end
 
       function testReleasefilePackagesHeadless(testCase)
-         % The direct entry point (the form releaseTask delegates to)
-         % packages an installable .mltbx whose embedded version
-         % matches version.txt, against an owned temporary copy of the
-         % template so the artifact dies with the fixture.
+         % The direct entry point (the form releaseTask delegates to) packages
+         % an installable .mltbx whose embedded version matches version.txt.
+         % Use an owned temporary copy of the template so fixture cleanup
+         % removes the artifact.
          import matlab.unittest.fixtures.CurrentFolderFixture
          import matlab.unittest.fixtures.TemporaryFolderFixture
          tmp = testCase.applyFixture(TemporaryFolderFixture);
@@ -234,6 +233,100 @@ classdef testBuildfile < matlab.unittest.TestCase
          expected = erase(strtrim(string(fileread(fullfile( ...
             root, 'toolbox', 'version.txt')))), "v");
          testCase.verifyEqual(returned, expected)
+      end
+
+      function testUpdateConvergesAndSyncs(testCase)
+         % A small Project proves update imports a dependency outside toolbox/.
+         import matlab.unittest.fixtures.CurrentFolderFixture
+         import matlab.unittest.fixtures.PathFixture
+         import matlab.unittest.fixtures.TemporaryFolderFixture
+         tmp = testCase.applyFixture(TemporaryFolderFixture);
+         root = fullfile(string(tmp.Folder), 'updatable');
+         mkdir(fullfile(root, 'toolbox'))
+         mkdir(fullfile(root, 'helpers'))
+         copyfile(fullfile(testCase.Root, 'projectfile.m'), root);
+         copyfile(fullfile(testCase.Root, 'mproject.toml'), root);
+         writelines(["function y = entry(x)"; ...
+            "y = fixtureDependency(x);"; "end"], ...
+            fullfile(root, 'toolbox', 'entry.m'));
+         writelines(["function y = fixtureDependency(x)"; ...
+            "y = x + 1;"; "end"], ...
+            fullfile(root, 'helpers', 'fixtureDependency.m'));
+         testCase.applyFixture(PathFixture(fileparts(testCase.Root), ...
+            'IncludingSubfolders', true));
+         testCase.applyFixture(CurrentFolderFixture(root));
+         testCase.addTeardown(@() closetestproject(root));
+
+         % Only this disposable index controls the follow-tracked folder rule.
+         testCase.assertEqual(system('git init -q'), 0)
+         testCase.assertEqual(system( ...
+            'git add -- projectfile.m mproject.toml toolbox helpers'), 0)
+         proj = projectfile('create');
+         dependency = fullfile(root, 'helpers', 'fixtureDependency.m');
+         testCase.verifyFalse(any(string({proj.Files.Path}) == dependency))
+         proj = projectfile('update');
+         returned = sort(string({proj.Files.Path}));
+         testCase.verifyTrue(any(returned == dependency))
+         expected = returned;
+         proj = projectfile('update');
+         testCase.verifyEqual(sort(string({proj.Files.Path})), expected)
+         testCase.verifyEqual(string(proj.RootFolder), root)
+
+         % A new tracked folder enters, then leaves when its last tracked file does.
+         transient = fullfile(root, 'toolbox', 'temporary');
+         mkdir(transient)
+         writelines('value = 1;', fullfile(transient, 'kept.m'));
+         testCase.assertEqual(system( ...
+            'git add -- toolbox/temporary/kept.m'), 0)
+         proj = projectfile('update');
+         testCase.verifyTrue(any(string({proj.Files.Path}) == transient))
+         testCase.assertEqual(system( ...
+            'git rm --cached -- toolbox/temporary/kept.m'), 0)
+         proj = projectfile('update');
+         testCase.verifyFalse(any(string({proj.Files.Path}) == transient))
+         testCase.verifyTrue(isfile(fullfile(transient, 'kept.m')))
+         expected = sort(string({proj.Files.Path}));
+         proj = projectfile('update');
+         testCase.verifyEqual(sort(string({proj.Files.Path})), expected)
+      end
+
+      function testDocsRunsWithExplicitMissingProvider(testCase)
+         % The real docs task publishes the page before its provider failure.
+         import matlab.unittest.fixtures.CurrentFolderFixture
+         import matlab.unittest.fixtures.TemporaryFolderFixture
+         tmp = testCase.applyFixture(TemporaryFolderFixture);
+         root = fullfile(string(tmp.Folder), 'docproject');
+         mkdir(fullfile(root, 'toolbox', 'docs'))
+         mkdir(fullfile(root, 'toolbox', 'demos'))
+         copyfile(fullfile(testCase.Root, 'buildfile.m'), root);
+         copyfile(fullfile(testCase.Root, 'private'), fullfile(root, 'private'));
+         copyfile(fullfile(testCase.Root, 'toolbox', '+tbx'), ...
+            fullfile(root, 'toolbox', '+tbx'));
+         writelines(["%% Fixture documentation"; "disp('known page')"], ...
+            fullfile(root, 'toolbox', 'docs', 'GettingStarted.m'));
+         original = getenv('M2HTML_PATH');
+         testCase.addTeardown(@() setenv('M2HTML_PATH', original));
+         setenv('M2HTML_PATH', fullfile(root, 'missing-provider'));
+         testCase.applyFixture(CurrentFolderFixture(root));
+
+         failure = [];
+         % Buildtool prints the task cause and throws a generic build error.
+         output = evalc("try; buildtool('docs'); catch failure; end");
+         testCase.verifyClass(failure, 'MException')
+         testCase.verifySubstring(output, 'm2html')
+         testCase.verifyTrue(isfile(fullfile(root, 'toolbox', ...
+            'docs', 'html', 'GettingStarted.html')))
+      end
+
+      function testAmbiguousToolingNamespaceFails(testCase)
+         % Two tooling packages must not select whichever dir happens to list first.
+         import matlab.unittest.fixtures.CurrentFolderFixture
+         import matlab.unittest.fixtures.TemporaryFolderFixture
+         tmp = testCase.applyFixture(TemporaryFolderFixture);
+         root = testCase.makeCleanFixture(tmp.Folder);
+         mkdir(fullfile(root, 'toolbox', '+second', '+internal'))
+         testCase.applyFixture(CurrentFolderFixture(root));
+         testCase.verifyError(@() releasefile(), 'shippednamespace:ambiguous')
       end
    end
 end

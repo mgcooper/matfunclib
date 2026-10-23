@@ -14,6 +14,8 @@ classdef testInstallerDrift < matlab.unittest.TestCase
    % liblogic/isoctave.m byte for byte, including trailing newlines.
    % Their checks read raw bytes without the installer normalization below.
    % An isolated template call also checks private helper resolution.
+   % The tooling catalogue extends these checks to every private helper.
+   % Template-owned entries record ownership without claiming independent equality.
    %
    % The suite compares the stamped consumer copies (activelayer, grace,
    % groupstats, hydrobasins, icemodel, merra2, nid) the same way and
@@ -134,9 +136,9 @@ classdef testInstallerDrift < matlab.unittest.TestCase
       function resolveFiles(testCase)
          import matlab.unittest.fixtures.PathFixture
 
-         % The detector reads files and calls no installer, but every
-         % class suite adds the project to the path (STYLE.local.md) so it
-         % runs from the repo root like the others.
+         % The detector reads files and calls no installer. Every class suite
+         % adds the project to the path (STYLE.local.md), so it runs from the
+         % repo root like the others.
          testFolder = fileparts(mfilename("fullpath"));
          testCase.applyFixture(PathFixture( ...
             fileparts(fileparts(testFolder)), "IncludingSubfolders", true));
@@ -191,11 +193,11 @@ classdef testInstallerDrift < matlab.unittest.TestCase
          % RESIDUAL has zero rows only when the two sequences are equal
          % line for line. Only trailing blank lines are dropped, so a stray
          % newline at the end of a file is not drift while an internal
-         % blank line is. Otherwise RESIDUAL is a string column for the
-         % report: lines only in the copy prefixed "+ ", and lines only in
-         % the base prefixed "- ". When the two hold the same lines in a
-         % different order or count, RESIDUAL is one "~" row that says so,
-         % because a set difference cannot show that.
+         % blank line is. Otherwise RESIDUAL is a string column for the report.
+         % It prefixes lines only in the copy with "+ ", and lines only in
+         % the base with "- ". If the same lines differ in order or count,
+         % RESIDUAL reports that difference in one "~" row. A set difference
+         % cannot show those changes.
          copyLines = testInstallerDrift.droptrailingblanks(copyLines);
          baseLines = testInstallerDrift.droptrailingblanks(baseLines);
          if isequal(copyLines, baseLines)
@@ -274,6 +276,14 @@ classdef testInstallerDrift < matlab.unittest.TestCase
    end
 
    methods (Test)
+      function testCatalogueCoversAllPrivateHelpers(testCase)
+         % The maintained catalogue must classify every shipped private helper.
+         returned = toolingsnapshot('check', ...
+            fullfile(testCase.repoRoot, 'toolbox'), ...
+            SourceRoot=testCase.repoRoot);
+         testCase.verifyTrue(returned.success)
+      end
+
       function testIsoctaveCopyIsByteIdentical(testCase, IsoctaveCopy)
          %TESTISOCTAVECOPYISBYTEIDENTICAL Check the two actual private copies.
          % Use the same checker as the altered-copy case so its failure matters.

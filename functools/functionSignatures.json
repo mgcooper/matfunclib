@@ -52,6 +52,34 @@
       ],
       "description":"Find all required and missing files and products for toolbox"
    },
+   "toolingsnapshot":
+   {
+      "inputs":
+      [
+         {"name":"action", "kind":"required", "type":"choices={'stamp','check','refresh'}"},
+         {"name":"projectRoot", "kind":"required", "type":[["char","row"],["string","scalar"]]},
+         {"name":"SourceRoot", "kind":"namevalue", "type":[["char","row"],["string","scalar"]], "purpose":"Maintained MatFuncLib checkout; omitted for a local check"},
+         {"name":"Namespace", "kind":"namevalue", "type":[["char","row"],["string","scalar"]], "purpose":"Package identifier; defaults to recorded namespace or tbx"}
+      ],
+      "outputs":
+      [
+         {"name":"report", "type":"struct", "purpose":"Validated source, destination, ownership and refresh information"}
+      ],
+      "description":"Record, check or explicitly refresh local tooling"
+   },
+   "checkTrackedCallers":
+   {
+      "inputs":
+      [
+         {"name":"repositoryRoot", "kind":"required", "type":[["char","row"],["string","scalar"]]},
+         {"name":"DispositionsFile", "kind":"namevalue", "type":[["char","row"],["string","scalar"]], "purpose":"Explicit JSON dispositions file"}
+      ],
+      "outputs":
+      [
+         {"name":"report", "type":"struct", "purpose":"Tracked input accounting and unresolved call dispositions; inspect GuardPassed"}
+      ],
+      "description":"Account for tracked MATLAB inputs and unresolved calls"
+   },
    "mcallername":
    {
       "inputs":
