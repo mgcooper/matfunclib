@@ -1618,7 +1618,7 @@
     },
     {
       "Caller": "toolbox/toolbox/+tbx/+internal/private/getCases.m",
-      "SourceSha256": "bfac851ccd9f75ea778dae381e519fe2b64babb9abb1d3e265239e38a6d21038",
+      "SourceSha256": "c0fef091317ffbc092bf63267de074f693e0ed470410fd8f5ee9ebd27e7ad36d",
       "Line": 388,
       "Column": 25,
       "Kind": "CALL",
@@ -1629,7 +1629,7 @@
     },
     {
       "Caller": "toolbox/toolbox/+tbx/+internal/private/getCases.m",
-      "SourceSha256": "bfac851ccd9f75ea778dae381e519fe2b64babb9abb1d3e265239e38a6d21038",
+      "SourceSha256": "c0fef091317ffbc092bf63267de074f693e0ed470410fd8f5ee9ebd27e7ad36d",
       "Line": 425,
       "Column": 18,
       "Kind": "CALL",
@@ -5250,6 +5250,28 @@
       "Type": "intentional-dynamic",
       "Reason": "Test setup copies the actual template into fixtureRollback. An injected private writer fails at the verified target directory. The real makecontents rollback must restore literal prior bytes or remove its partial new file, then restore the working directory.",
       "Owner": "matfunclib-juq.11.3"
+    },
+    {
+      "Caller": "toolbox/test/testGetCasesCleanup.m",
+      "SourceSha256": "d60e6f2309547e03c3d25d7201c5a689110bad30b657ce778bcbf1ed5c472d81",
+      "Line": 63,
+      "Column": 42,
+      "Kind": "CALL",
+      "Target": "cleanupOutsideSwitch",
+      "Type": "intentional-dynamic",
+      "Reason": "Test setup writes this disposable caller and copies the real private getCases helper. The caller has no switch, so the parser must raise getCases:not_in_switch while preserving unrelated handles.",
+      "Owner": "matfunclib-rxz"
+    },
+    {
+      "Caller": "toolbox/test/testGetCasesCleanup.m",
+      "SourceSha256": "d60e6f2309547e03c3d25d7201c5a689110bad30b657ce778bcbf1ed5c472d81",
+      "Line": 71,
+      "Column": 42,
+      "Kind": "CALL",
+      "Target": "cleanupMissingSource",
+      "Type": "intentional-dynamic",
+      "Reason": "Test setup writes this disposable caller and copies the real private getCases helper. The caller removes its own scratch source before inspection, so the helper must raise getCases:io_error without changing unrelated handles.",
+      "Owner": "matfunclib-rxz"
     }
   ]
 }
