@@ -3048,7 +3048,7 @@
     },
     {
       "Caller": "libplot/createPowerPoint.m",
-      "SourceSha256": "6d7f77adf2dd780a5ca044a791dfa1538c2fc952f3599ab6c9c75e1dee4873aa",
+      "SourceSha256": "a2da9ad55fbde56161c3d77f6125ab67ab40b2987cc51c603cd479be770a8e7f",
       "Line": 81,
       "Column": 19,
       "Kind": "CALL",
@@ -3061,7 +3061,7 @@
     },
     {
       "Caller": "libplot/createPowerPoint.m",
-      "SourceSha256": "6d7f77adf2dd780a5ca044a791dfa1538c2fc952f3599ab6c9c75e1dee4873aa",
+      "SourceSha256": "a2da9ad55fbde56161c3d77f6125ab67ab40b2987cc51c603cd479be770a8e7f",
       "Line": 103,
       "Column": 19,
       "Kind": "CALL",
@@ -4349,7 +4349,7 @@
     },
     {
       "Caller": "libplot/createPowerPoint.m",
-      "SourceSha256": "6d7f77adf2dd780a5ca044a791dfa1538c2fc952f3599ab6c9c75e1dee4873aa",
+      "SourceSha256": "a2da9ad55fbde56161c3d77f6125ab67ab40b2987cc51c603cd479be770a8e7f",
       "Line": 234,
       "Column": 18,
       "Kind": "CALL",
@@ -5272,6 +5272,17 @@
       "Type": "intentional-dynamic",
       "Reason": "Test setup writes this disposable caller and copies the real private getCases helper. The caller removes its own scratch source before inspection, so the helper must raise getCases:io_error without changing unrelated handles.",
       "Owner": "matfunclib-rxz"
+    },
+    {
+      "Caller": "libplot/createPowerPoint.m",
+      "SourceSha256": "a2da9ad55fbde56161c3d77f6125ab67ab40b2987cc51c603cd479be770a8e7f",
+      "Line": 226,
+      "Column": 16,
+      "Kind": "CALL",
+      "Target": "throwAsCaller",
+      "Type": "intentional-dynamic",
+      "Reason": "The catch variable e is an MException. throwAsCaller(e) dispatches its native method; the isolated R2025b witness preserves the literal exception identifier and message.",
+      "Owner": "matfunclib-dcq"
     }
   ]
 }
