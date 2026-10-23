@@ -183,7 +183,7 @@ function tblstack = stacktables(tbls, opts)
       % This is true if there are no duplicate rownames
       % areunique = isempty(setdiff(unique(rownames), rownames));
 
-      % This checks if they're all equal, but not sure it is correct
+      % This unused alternative compares cells, not row-name uniqueness.
       % all(cellfun(@isequal, rownames, rownames))
    end
 

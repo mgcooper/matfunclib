@@ -14,8 +14,7 @@ function [symbols, sizes] = defaultmarkers(markertype)
          symbols = {'diamond','o','pentagram','square','hexagram'};
    end
 
-   % I don't include the marker '_' b/c it's indistinguishable from a line when
-   % used as a line-marker
+   % Exclude '_' because a line-marker would be indistinguishable from the line.
 
    % Complete list of valid Line Style and Marker values. Note that partial
    % matches are supported. Idea here is to add an option to return these as

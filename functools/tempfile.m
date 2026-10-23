@@ -42,7 +42,7 @@ function filename = tempfile(varargin)
    end
 end
 
-% % simplest method
+% Historical alternative without the current path-mode argument handling.
 % function filename = tempfile(filepath)
 %
 % [~,filename] = fileparts(tempname);
@@ -52,7 +52,7 @@ end
 %    filename = fullfile(filepath,filename);
 % end
 
-% % This way could be useful
+% Historical alternative with the path-mode selector in varargin.
 % function filename = tempfile(filepath,varargin)
 % [~,filename] = fileparts(tempname);
 % if nargin == 1

@@ -86,7 +86,8 @@ function mergedProps = mergeCustomProps(tbls, opts)
                end
             end
          else
-            % % This may work, but I think it assumes the first tbl has no unique props
+            % Unique properties are handled by KeepUniqueProps after this loop.
+            % The alternative below would add them during shared-property merging.
             % % If property does not exist in merged properties, add it
             % T = addprop(T, propName, "table");
             % T.Properties.CustomProperties.(propname) = prop2;
