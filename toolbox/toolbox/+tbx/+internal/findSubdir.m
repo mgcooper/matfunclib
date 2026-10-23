@@ -36,6 +36,6 @@ function [FullPath, Recurse] = parseinputs(FullPath, mfuncname, varargin)
       parser.addParameter('Recurse', false, @(tf) islogical(tf) && isscalar(tf));
    end
    parser.parse(FullPath, varargin{:});
-   thedir = parser.Results.FullPath;
+   FullPath = parser.Results.FullPath;
    Recurse = parser.Results.Recurse;
 end

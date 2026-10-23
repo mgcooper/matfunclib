@@ -5,9 +5,9 @@
   "policy": "Managed files refresh only after their local provenance matches. Source/copy pins require reviewed reclassification when either hash changes. Project-owned files require manual reconciliation and are never overwritten.",
   "shared": [
     {
-      "copySha256": "72cbff307e17549f90436231013eeac4f1286d292c8b853a29ff960716c8daf3",
+      "copySha256": "ff36951c5bb860589b31e86cdbc05f99088043c4248ae7d31ce8aa6a263bcc89",
       "destination": "toolbox/+tbx/+internal/private/backupfile.m",
-      "reason": "Keep the local mkfiledate shim so stamped backups need no libsys checkout. Reclassify both pinned files before refresh.",
+      "reason": "Keep the local mkfiledate shim so stamped backups need no libsys checkout. Its caller always supplies the date format; omit that unreachable default and the redundant copyfile rethrow. Reclassify both pinned files before refresh.",
       "rule": "pinned",
       "source": "libsys/backupfile.m",
       "sourceSha256": "9daf419bb6c6459aeea49dbf28c1bb1a2839c8d4d4525296a862a5c0c35e5ac5",
@@ -58,7 +58,7 @@
     {
       "copySha256": "",
       "destination": "toolbox/+tbx/+internal/private/listfiles.m",
-      "reason": "Use base arrayfun with UniformOutput false so stamped callers need no arraymap.",
+      "reason": "Use base arrayfun with UniformOutput false so stamped callers need no arraymap. Its output is always a cell array, so omit the redundant iscell guard.",
       "rule": "transform",
       "source": "libsys/listfiles.m",
       "sourceSha256": "ebfc2ff37169ce79b37be593430f37118518fcb724e002665adb67248f3cbbab",
@@ -66,6 +66,11 @@
         {
           "before": "      opts.asstruct = false;\n   end\n\n   % Create the list of files.\n   list = arraymap(@(folder) processOneFolder(folder, opts), folderlist);\n\n   % Ensure the file list is a column vector in the requested format.\n   if iscell(list)\n",
           "after": "      opts.asstruct = false;\n   end\n\n   % Create the list without requiring matfunclib in a stamped toolbox.\n   list = arrayfun(@(folder) processOneFolder(folder, opts), folderlist, ...\n      'UniformOutput', false);\n\n   % Ensure the file list is a column vector in the requested format.\n   if iscell(list)\n",
+          "count": 1
+        },
+        {
+          "before": "   if iscell(list)\n      if opts.asstruct % || numel(list) > 1\n         list = vertcat(list{:});\n      elseif opts.aslist && all(cellfun(@(c) isstring(c) || iscell(c), list))\n         list = vertcat(list{:});\n      end\n   end\n",
+          "after": "   if opts.asstruct % || numel(list) > 1\n      list = vertcat(list{:});\n   elseif opts.aslist && all(cellfun(@(c) isstring(c) || iscell(c), list))\n      list = vertcat(list{:});\n   end\n",
           "count": 1
         }
       ]

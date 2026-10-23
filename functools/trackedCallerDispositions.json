@@ -5195,6 +5195,61 @@
       "Owner": "matfunclib-nmi",
       "Condition": "palette is distinguishable and N is a positive integer; ordinary and zero-count requests do not dispatch.",
       "AbsenceBehavior": "A missing helper or conversion provider raises matfunclib:defaultcolors:missingProvider. Other provider errors propagate. Explicit consumers must include the optional folder and license."
+    },
+    {
+      "Caller": "toolbox/test/testTemplateAnalyzerMaintenance.m",
+      "SourceSha256": "c9e31fe15ef05e8879279c9c9f767880f09b8cd0c18c9d53a29aac401490fa2b",
+      "Line": 145,
+      "Column": 21,
+      "Kind": "CALL",
+      "Target": "str2func",
+      "Type": "intentional-dynamic",
+      "Reason": "The test creates a unique scratch package containing the actual bibliography helper and private metadata providers, then resolves that fixture by name. Native qualification verifies both provider calls and literal bibliography output.",
+      "Owner": "matfunclib-juq.11.4"
+    },
+    {
+      "Caller": "toolbox/test/testTemplateSharedHelpers.m",
+      "SourceSha256": "721507d5d15f09b2ed75b8223edf6b2a1ee70ccc6eafe630e1365d4d74efb9b5",
+      "Line": 128,
+      "Column": 38,
+      "Kind": "SUBSCR",
+      "Target": "fixtureZip.internal.privatefunction",
+      "Type": "intentional-dynamic",
+      "Reason": "Test setup copies the actual template into fixtureZip. Its private ZIP fixture invokes native ZIP and removes only the owned intermediate, qualifying backup cleanup against real archive payload and source bytes.",
+      "Owner": "matfunclib-juq.11.3"
+    },
+    {
+      "Caller": "toolbox/test/testTemplateSharedHelpers.m",
+      "SourceSha256": "721507d5d15f09b2ed75b8223edf6b2a1ee70ccc6eafe630e1365d4d74efb9b5",
+      "Line": 163,
+      "Column": 41,
+      "Kind": "SUBSCR",
+      "Target": "fixtureLegacy.internal.privatefunction",
+      "Type": "intentional-dynamic",
+      "Reason": "Test setup copies the actual template into fixtureLegacy. A strict private release predicate selects the legacy branch while the helper performs real backup operations. This proves branch execution on the installed runtime, not old-release compatibility.",
+      "Owner": "matfunclib-juq.11.3"
+    },
+    {
+      "Caller": "toolbox/test/testTemplateSharedHelpers.m",
+      "SourceSha256": "721507d5d15f09b2ed75b8223edf6b2a1ee70ccc6eafe630e1365d4d74efb9b5",
+      "Line": 402,
+      "Column": 36,
+      "Kind": "SUBSCR",
+      "Target": "fixtureMissing.internal.makecontents",
+      "Type": "intentional-dynamic",
+      "Reason": "Test setup copies the actual template into fixtureMissing. Its private toolboxpath provider returns an owned nonexistent directory so the real makecontents missing-root guard must raise its documented error.",
+      "Owner": "matfunclib-juq.11.3"
+    },
+    {
+      "Caller": "toolbox/test/testTemplateSharedHelpers.m",
+      "SourceSha256": "721507d5d15f09b2ed75b8223edf6b2a1ee70ccc6eafe630e1365d4d74efb9b5",
+      "Line": 425,
+      "Column": 59,
+      "Kind": "SUBSCR",
+      "Target": "fixtureRollback.internal.makecontents",
+      "Type": "intentional-dynamic",
+      "Reason": "Test setup copies the actual template into fixtureRollback. An injected private writer fails at the verified target directory. The real makecontents rollback must restore literal prior bytes or remove its partial new file, then restore the working directory.",
+      "Owner": "matfunclib-juq.11.3"
     }
   ]
 }
