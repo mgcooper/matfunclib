@@ -68,6 +68,12 @@ function projfolder = getprojectfolder(varargin)
 
    projindx = getprjidx(projname, projlist);
 
+   % Report an unmatched name before either folder lookup indexes an empty row.
+   if ~any(projindx)
+      error('matfunclib:getprojectfolder:notRegistered', ...
+         'Project "%s" is not registered.', projname);
+   end
+
    % if the namespace folder is requested, append projname to projectlist.folder
    if opts.namespace == true
       projfolder = fullfile(projlist.folder{projindx}, projname);
