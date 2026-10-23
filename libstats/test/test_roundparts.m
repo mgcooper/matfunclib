@@ -117,3 +117,110 @@ function testInvalidMethod(testCase)
    testCase.verifyError(@() roundparts(parts, 'InvalidMethod'), ...
       'MATLAB:validators:mustBeMember', 'Should throw an error for invalid method');
 end
+
+function testBinnedDeficitKeepsOriginalTieOrder(testCase)
+   % Equal largest fractions must favor the first original member.
+   parts = [33.4; 33.4; 33.2];
+   expected = [34; 33; 33];
+   returned = roundparts(parts, 'Hamilton', binedges=[0; 100]);
+   testCase.verifyEqual(returned, expected);
+   testCase.verifyEqual(sum(returned), 100);
+
+   % Row input must retain the existing column output.
+   returned = roundparts(parts', 'Hamilton', binedges=[0; 100]);
+   testCase.verifyEqual(returned, expected);
+end
+
+function testBinnedSurplusKeepsOriginalTieOrder(testCase)
+   % Ordinary rounding overfills this bin by one unit.
+   parts = [1.6; 1.6; 1.8];
+   returned = roundparts(parts, 'Hamilton', sum=5, binedges=[0; 2]);
+   expected = [2; 1; 2];
+   testCase.verifyEqual(returned, expected);
+   testCase.verifyEqual(sum(returned), 5);
+end
+
+function testBinnedOffsettingErrorsPreserveEachAward(testCase)
+   % These methods award 1 and 3 units even when member errors cancel globally.
+   parts = [0.4; 0.4; 0.2; 1.5; 1.5];
+   expected = [1; 0; 0; 2; 1];
+   methods = {'Hamilton', 'Jefferson', 'Webster'};
+   for n = 1:numel(methods)
+      returned = roundparts(parts, methods{n}, sum=4, binedges=[0; 1; 2]);
+      testCase.verifyEqual(returned, expected, methods{n});
+      testCase.verifyEqual([sum(returned(1:3)); sum(returned(4:5))], ...
+         [1; 3], methods{n});
+   end
+end
+
+function testBinnedDeficitAllocatesMultipleUnits(testCase)
+   % A two-unit deficit must reach two distinct tied members.
+   parts = [1.4; 1.4; 1.4; 1.4; 1.4];
+   returned = roundparts(parts, 'Hamilton', sum=7, binedges=[0; 2]);
+   expected = [2; 2; 1; 1; 1];
+   testCase.verifyEqual(returned, expected);
+   testCase.verifyEqual(sum(returned), 7);
+end
+
+function testBinnedSurplusRemovesMultipleUnits(testCase)
+   % Equal fractions preserve the first three awards when two units are excess.
+   parts = [1.6; 1.6; 1.6; 1.6; 1.6];
+   returned = roundparts(parts, 'Hamilton', sum=8, binedges=[0; 2]);
+   expected = [2; 2; 2; 1; 1];
+   testCase.verifyEqual(returned, expected);
+   testCase.verifyEqual(sum(returned), 8);
+end
+
+function testBinnedZeroWeightsAndEmptyBins(testCase)
+   % Zero-weight, interior empty and trailing empty bins need no allocation.
+   parts = [0; 0; 1.4; 1.4; 1.2];
+   returned = roundparts(parts, 'Hamilton', sum=4, ...
+      binedges=[-1; 0.5; 1; 2; 3]);
+   expected = [0; 0; 2; 1; 1];
+   testCase.verifyEqual(returned, expected);
+   testCase.verifyEqual([sum(returned(1:2)); sum(returned(3:5))], [0; 4]);
+end
+
+function testBinnedZeroMemberKeepsZeroQuota(testCase)
+   % A zero member must not receive a positive member's rounding remainder.
+   parts = [0; 33.4; 33.4; 33.2];
+   returned = roundparts(parts, 'Hamilton', binedges=[0; 100]);
+   expected = [0; 34; 33; 33];
+   testCase.verifyEqual(returned, expected);
+   testCase.verifyEqual(sum(returned), 100);
+end
+
+function testBinnedPositiveWeightsWithZeroAward(testCase)
+   % A zero bin award must stay zero despite its positive input weights.
+   parts = [0.2; 0.2; 9.6];
+   returned = roundparts(parts, 'Hamilton', sum=10, binedges=[0; 1; 10]);
+   expected = [0; 0; 10];
+   testCase.verifyEqual(returned, expected);
+   testCase.verifyEqual([sum(returned(1:2)); returned(3)], [0; 10]);
+end
+
+function testBinnedAllZeroPartsWithZeroTotal(testCase)
+   % The existing zero-sum branch must avoid division by zero.
+   parts = [0; 0];
+   returned = roundparts(parts, 'Hamilton', sum=0, binedges=[-1; 1]);
+   expected = [0; 0];
+   testCase.verifyEqual(returned, expected);
+end
+
+function testBinnedDistinctBinaryFractionsRemainDistinct(testCase)
+   % A representable difference must not become a tolerance-based tie.
+   parts = [0.25; 0.25 + 2^-52; 0.25 - 2^-52; 0.25];
+   returned = roundparts(parts, 'Hamilton', sum=1, binedges=[0; 1]);
+   expected = [0; 1; 0; 0];
+   testCase.verifyEqual(returned, expected);
+   testCase.verifyEqual(sum(returned), 1);
+end
+
+function testBinnedNearIntegerQuotasKeepValidRounding(testCase)
+   % Decimal normalization must preserve already-valid integral rounding.
+   parts = [0.7; 1.4; 7.9];
+   returned = roundparts(parts, 'Adams', sum=10, binedges=[0; 2; 10]);
+   expected = [1; 2; 7];
+   testCase.verifyEqual(returned, expected);
+   testCase.verifyEqual([sum(returned(1:2)); returned(3)], [3; 7]);
+end

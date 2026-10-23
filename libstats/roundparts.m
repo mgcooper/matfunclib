@@ -45,11 +45,14 @@ function rounded_parts = roundparts(parts, method, kwargs)
    %    ROUNDED_PARTS = ROUNDPARTS(_, BINEDGES=BINEDGES) allows for binning
    %    of the parts before rounding. The 'binedges' should be a vector
    %    specifying the edges of the bins. The function will sum the parts within
-   %    each bin, round the bin sums to ensure they sum to 100%, and then
-   %    distribute the rounded values back to the individual parts within each
-   %    bin.
-   %    Each redistributed part is rounded independently, so the final sum can
-   %    differ from the target after binning.
+   %    each bin, apply the selected method to those sums, and distribute each
+   %    bin's rounded total proportionally among its members. Ordinary rounding
+   %    is retained when the members sum to that bin total. Otherwise, their
+   %    quotas are rounded down and the remaining units go to the largest
+   %    fractional remainders; exact ties retain the original member order.
+   %    This preserves each feasible bin total. Empty or zero-weight bins remain
+   %    zero. If the selected method assigns such a bin a nonzero total, the
+   %    final sum can still differ from the target.
    %
    %    ROUNDED_PARTS = ROUNDPARTS(_, SUM=TOTAL) sets the target sum to TOTAL.
    %    Supply parts that sum to TOTAL before rounding. The default is 100.
@@ -63,7 +66,7 @@ function rounded_parts = roundparts(parts, method, kwargs)
    %
    %  Outputs:
    %
-   %    rounded_parts - Rounded values; binning can change the final sum.
+   %    rounded_parts - Rounded values preserving feasible bin totals.
    %
    %  Example:
    %
@@ -98,10 +101,16 @@ function rounded_parts = roundparts(parts, method, kwargs)
          in = bins == n;
          binned_sum = sum(parts(in));
          if binned_sum > 0
-            rounded_parts(in) = (parts(in) / binned_sum) * binned_parts(n);
+            quotas = (parts(in) / binned_sum) * binned_parts(n);
+            rounded_bin = round(quotas);
+
+            % Correct only bins whose rounded members miss their award.
+            if sum(rounded_bin) ~= binned_parts(n)
+               rounded_bin = hamilton_method(quotas, binned_parts(n));
+            end
+            rounded_parts(in) = rounded_bin;
          end
       end
-      rounded_parts = round(rounded_parts);
       return
    end
 
@@ -122,7 +131,7 @@ function rounded_parts = hamilton_method(parts, total)
    integers = floor(parts);
    remainders = parts - integers;
 
-   % Calculate how much is left to reach 100%
+   % Calculate how much is left to reach the requested total
    deficit = total - sum(integers);
 
    % Sort indices by remainder (largest to smallest)
