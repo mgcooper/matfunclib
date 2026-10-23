@@ -5182,6 +5182,19 @@
       "Type": "intentional-dynamic",
       "Reason": "The Debug branch imports matlab.unittest.Verbosity and reads its Detailed enumeration value. Installed unittest sources use that API; native lookup does not establish class or alias provenance.",
       "Owner": "matfunclib-juq.71"
+    },
+    {
+      "Caller": "libplot/defaultcolors.m",
+      "SourceSha256": "491fab14bf679c8a48a84e9d4d27062e282243ca516f82537fa1f5b1a4a29152",
+      "Line": 59,
+      "Column": 21,
+      "Kind": "CALL",
+      "Target": "str2func",
+      "Type": "optional",
+      "Reason": "The explicit distinguishable palette derives makedistinguishablecolors at runtime so ordinary static dependency collection excludes the optional providers.",
+      "Owner": "matfunclib-nmi",
+      "Condition": "palette is distinguishable and N is a positive integer; ordinary and zero-count requests do not dispatch.",
+      "AbsenceBehavior": "A missing helper or conversion provider raises matfunclib:defaultcolors:missingProvider. Other provider errors propagate. Explicit consumers must include the optional folder and license."
     }
   ]
 }
