@@ -41,7 +41,10 @@ end
 % should be trivial using interp1
 
 x  = 1:numel(S);
+% Incomplete interpolation example: the query values were not specified.
+%{
 xq =    
+%}
 
 
 x = [S.Elevation]; x = x - min(x(x<0));

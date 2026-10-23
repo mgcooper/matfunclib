@@ -1,5 +1,5 @@
 
-// convert tthis to a function setcolororder
+% convert tthis to a function setcolororder
 
 % Unless you specify the 'Color' property when you plot,
 % plots are plotted according to the 'ColorOrder' property of the axes.

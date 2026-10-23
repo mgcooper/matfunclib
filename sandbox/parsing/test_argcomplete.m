@@ -1,3 +1,5 @@
+% Reference fixture: functionSignatures JSON, retained as non-executable text.
+%{
 {
    "_schemaVersion": "1.0.0",
    "barchartcats":
@@ -11,4 +13,4 @@
       ]
    }
 }
-   
+   %}
