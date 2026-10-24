@@ -6,12 +6,12 @@ function workon(varargin)
    %
    %  Description
    %
-   %    WORKON(PROJECTNAME) first calls WORKOFF to update the active files and
-   %    deactivate the current active project, then activates PROJECTNAME. When
-   %    PROJECTNAME is activated, WORKON changes the current working directory
-   %    to the project root directory, adds project paths to the matlab path,
-   %    opens the project files, calls CONFIGUREPROJECT to source config and/or
-   %    setup hooks, and rewrites the project directory after creating a backup.
+   %    WORKON(PROJECTNAME) validates dependencies and declared environment
+   %    values before releasing the previous working reason. It acquires paths,
+   %    changes to the project root, selects the working project, and runs its
+   %    Config and userhooks. Safe Setup path selection runs through depledger.
+   %    A failed entry restores manager-owned state, not arbitrary hook writes.
+   %    Direct activations survive working-project switches.
    %    If the project folder does not exist, WORKON warns and returns before it
    %    changes the active project.
    %
@@ -25,6 +25,8 @@ function workon(varargin)
    %    the current active project. If PROJECTNAME is the current active project
    %    and UPDATEFILES=TRUE, the active files for PROJECTNAME are updated. The
    %    default option is TRUE.
+   %    Repeating WORKON for the current project repairs missing owned paths.
+   %    With UPDATEFILES=FALSE it runs no hooks or editor-file operations.
    %
    %    Note: The default behavior UPDATEFILES=TRUE enables efficient switching
    %    between projects during an active matlab session. If startup.m calls
@@ -62,6 +64,9 @@ function workon(varargin)
    %   is called, writeprjdirectory creates a backup.
 
    % Parse inputs.
+   % Repair the existing sibling-library bootstrap without reconfiguring work.
+   repaired = bootstrapfunctionpath();
+
    [projname, updatefiles] = parseinputs(mfilename, varargin{:});
 
    % Check if the project and its folder exist, or add a new project to the
@@ -70,66 +75,58 @@ function workon(varargin)
       return
    end
 
-   % Check if the requested project is currently active.
-   if strcmpi(projname, getactiveproject('name'))
+   % Validate B before releasing A, including cross-owner configuration conflicts.
+   options = activationoptions(projname, 'asproject', true, 'silent', true);
+   nodes = activationgraph(projname, options);
+   owner = ['working:project:' lower(projname)];
+   previous = getactiveproject('name');
+   previousowner = ['working:project:' lower(previous)];
+   depledger('validateTransition', owner, nodes, previousowner);
+   same = strcmpi(projname, previous);
+   if same && depledger('owns', owner)
+      % Native-close recovery repairs paths without hooks, editor work or new owners.
+      depledger('acquire', owner, nodes, repaired);
       if updatefiles
-         % Update the active files for the current project.
          setprojectfiles(projname);
       end
-   else
-      % Close and save the current open project before opening the new one.
-      workoff(getactiveproject(), 'updatefiles', updatefiles);
-
-      % Note: If for some reason the active files are closed and workon is
-      % called the active files list will be updated and they will be lost. To
-      % recover them, open a backup and pass the files to reopenfiles, then
-      % either call setprojectfiles or workon('updatefiles', true).
+      return
    end
-
-   % Full path to the project activefolder.
-   projpath = getprojectfolder(projname);
-
-   % Activate.
-   disp(['activating ' projname]);
-
-   % Set the active project - NOTE: directory is updated.
-   setprojectactive(projname);
-
-   % Manage project paths.
-   addprojectpaths(projname);
-
-   % Resolve the project's declared dependencies (mproject.toml): after
-   % the project's own paths, before its hooks run, so hooks can rely on
-   % dependencies being active. On failure, unwind this workon's own
-   % state too (the resolver already rolled back everything it recorded),
-   % so a failed activation does not leave the project marked active with
-   % its paths added.
+   snapshot = depledger('snapshot', owner);
+   previousfolder = pwd;
    try
-      resolveprojectdeps(projname);
-   catch resolveErr
-      rmprojectpaths(projpath);
-      setprojectactive('default');
-      rethrow(resolveErr)
+      % Validation is complete. Stage the working-reason replacement under a
+      % manager snapshot; arbitrary script writes remain outside this rollback.
+      if ~same
+         depledger('release', previousowner);
+      end
+      depledger('acquire', owner, nodes, repaired);
+      setprojectactive(projname);
+      cd(nodes(end).root);
+      [ok, ran] = configureproject(nodes(end).root, ...
+         {'Config','Install','Startup','configfile','setupfile'});
+      if ran && ~ok
+         error('matfunclib:workon:configurationFailed', ...
+            'Working configuration failed for %s.', projname);
+      end
+   catch failure
+      depledger('restore', owner, snapshot);
+      setprojectactive(previous);
+      if isfolder(previousfolder)
+         cd(previousfolder);
+      end
+      rethrow(failure)
    end
-
-   % cd to the activated project. verifyproject has confirmed the folder exists.
-   cd(projpath)
-
-   % Open project files
-   openprojectfiles(projname);
-
-   % Run config, setup, install, or startup scripts if they exist in userhooks/
-   configureproject(projpath);
-
-   % FOR NOW, writeprjdirectory creates a temporary backup instead of running
-   % writeprjdirectory, use onCleanup to only trigger on success
-   %
-   % cleanup = onCleanup(@() onCleanupFun(projectlist));
-   %
-   % NOTE: implementing this will require never running writeprjdirectory in
-   % other functions or somehow controlling onCleanup within writeprjdirectory
-   % itself and therefore passing projectlist back and forth in functions like
-   % workon.
+   % Editor changes occur only after working hooks succeeded.
+   if ~same
+      if updatefiles
+         setprojectfiles(previous);
+         closeopenfiles();
+      end
+      teardownprojectdeps(previous);
+      openprojectfiles(projname);
+   elseif updatefiles
+      setprojectfiles(projname);
+   end
 end
 
 %% INPUT PARSER

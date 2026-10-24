@@ -302,6 +302,8 @@ classdef testDependencyResolution < matlab.unittest.TestCase
          % environment then do not keep naming a project whose files are
          % closed and paths removed.
          workon('alpha', 'updatefiles', false)
+         % Explicit legacy receipts still exercise teardown failure reporting.
+         depledger('record', 'alpha', 'toolbox', 'tbfix');
          shadowDir = fullfile(testCase.regDir, "shadow");
          mkdir(shadowDir)
          writelines(["function deactivate(varargin)"; ...

@@ -49,6 +49,11 @@ function proj = createhubproject(projectFolder, subprojects, opts)
    %  import wherever they appear, for example scratch trees. Default
    %  empty.
    %
+   %  sessionPathSubprojects - Subfolder names whose nativeStartup.m supplies
+   %  session paths. These Projects keep membership and references, with no
+   %  Project path entries. Default empty. The Manager commands use this option
+   %  so an ordinary activate/workon call remains available after native close.
+   %
    % Outputs
    %
    %  PROJ - The open hub matlab.project.Project. The caller closes it.
@@ -60,6 +65,7 @@ function proj = createhubproject(projectFolder, subprojects, opts)
       subprojects (:,2) string
       opts.projectName (1,1) string = string(NaN)
       opts.ignoredSubFolders (1,:) string = string.empty()
+      opts.sessionPathSubprojects (1,:) string = string.empty()
    end
 
    % The folders holding this function and the generator it calls,
@@ -97,13 +103,29 @@ function proj = createhubproject(projectFolder, subprojects, opts)
    % Sub-projects first: addReference opens each target, so a target
    % that is not yet a Project fails the hub's reference pass.
    for k = 1:size(subprojects, 1)
+      sessionPaths = ismember(subprojects(k, 1), opts.sessionPathSubprojects);
       sub = createMatlabProject( ...
          fullfile(projectFolder, subprojects(k, 1)), ...
          projectName=subprojects(k, 2), ...
          addProjectFiles=true, ...
          addProjectFolders=true, ...
          addChildFiles=false, ...
+         manageProjectPath=~sessionPaths, ...
          ignoredSubFolders=opts.ignoredSubFolders);
+
+      % A declared infrastructure Project supplies its command paths through
+      % startup rather than ProjectPath, preserving the native reference graph.
+      if sessionPaths
+         startup = fullfile(projectFolder, subprojects(k, 1), 'nativeStartup.m');
+         if ~isfile(startup)
+            error('matfunclib:createhubproject:missingNativeStartup', ...
+               'Session path Project requires its path-only nativeStartup.m.');
+         end
+         if ~any(strcmp(sub.StartupFiles, startup))
+            sub.addStartupFile(startup);
+         end
+         run(startup);
+      end
 
       % One Project is open at a time, so close each sub-project before
       % generating the next one and before the hub opens.

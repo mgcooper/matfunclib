@@ -62,6 +62,11 @@ function varargout = createMatlabProject(projectFolder, opts)
    %  addprojectrefs. Default true. A missing manifest declares nothing
    %  and is not an error.
    %
+   %  manageProjectPath - Add imported folders to the Project path. Default
+   %  true. False removes existing Project path entries after generation while
+   %  retaining membership and references. A startup adapter must then supply
+   %  any paths that need to survive Project close.
+   %
    %  subprojects - Subfolders of PROJECTFOLDER (given relative to it)
    %  that are Projects in their own right, referenced as internal
    %  Referenced Projects: the matfunclib hub layout. The manifest
@@ -95,6 +100,7 @@ function varargout = createMatlabProject(projectFolder, opts)
       opts.projectSubfolders (:,1) string = string.empty()
       opts.ignoredSubFolders (1,:) string = string.empty()
       opts.references (1,1) logical = true
+      opts.manageProjectPath (1,1) logical = true
       % The missing default separates "option omitted" (internal
       % references untouched) from an explicit empty list, which
       % reconciles the internal references down to none. addprojectrefs
@@ -238,6 +244,11 @@ function varargout = createMatlabProject(projectFolder, opts)
       end
    end
    pathRoots = pathRoots(keep);
+   if ~opts.manageProjectPath
+      % Session command infrastructure retains membership without native path
+      % ownership, so closing a referenced Project cannot remove its commands.
+      pathRoots = strings(0, 1);
+   end
 
    heldPath = listprojectpath(proj);
    for entry = pathRoots(~ismember(pathRoots, heldPath)).'
@@ -262,6 +273,16 @@ function varargout = createMatlabProject(projectFolder, opts)
    % dependency cache; it is opt-in because the walk is slow.
    if opts.sync
       syncprojectfiles(projectRoot);
+   end
+
+   % Remove held native ownership after all generator helpers have run: this
+   % Project may contain the generator itself. The caller starts its path-only
+   % native adapter before closing it or calling another generator helper.
+   if ~opts.manageProjectPath
+      heldPath = listprojectpath(proj);
+      for entry = heldPath.'
+         proj.removePath(entry);
+      end
    end
 
    % Return the open Project only when asked, so scripted calls do not

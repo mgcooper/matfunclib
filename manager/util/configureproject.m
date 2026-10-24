@@ -1,4 +1,4 @@
-function ok = configureproject(projectpath, varargin)
+function [ok, ran] = configureproject(projectpath, varargin)
    %CONFIGUREPROJECT Run config, setup, install, and startup scripts in projpath
    %
    %  configureproject(projpath) searches projpath (top level only) for Setup.m,
@@ -12,6 +12,8 @@ function ok = configureproject(projectpath, varargin)
    %
    %  configureproject(projpath,configscript) searches projpath (top level only)
    %  for a file named configscript and executes it.
+   %  Set 'userhooks', false to skip the userhooks folder.
+   %  Set 'resetpaths', true to remove project paths before scripts select them.
    %
    %  ok = configureproject(_) returns true when at least one script or
    %  userhooks/ script ran and every one that ran completed. It returns false
@@ -19,6 +21,7 @@ function ok = configureproject(projectpath, varargin)
    %  issues a script error as a warning with that error's own identifier and
    %  message. A missing script produces no message, because most projects have
    %  none.
+   %  [ok, ran] also reports whether any selected script or hook ran.
    %
    %  The scripts run with projpath as the current folder, so the script is
    %  always the project's own file, even when another file of the same name is
@@ -38,12 +41,20 @@ function ok = configureproject(projectpath, varargin)
    % don't have to, but if there isn't much overhead, we can just let it check
    % if requirements exist
 
-   if nargin == 1
-      tryscripts = ...
-         {'Config','Setup','Install','Startup','configfile','setupfile'};
-   else
+   % Select scripts separately from userhooks for path-only activation.
+   tryscripts = ...
+      {'Config','Setup','Install','Startup','configfile','setupfile'};
+   if mod(numel(varargin), 2) == 1
       tryscripts = cellstr(varargin{1});
+      varargin = varargin(2:end);
    end
+   parser = inputParser;
+   parser.FunctionName = mfilename;
+   parser.addParameter('userhooks', true, ...
+      @(value) islogical(value) && isscalar(value));
+   parser.addParameter('resetpaths', false, ...
+      @(value) islogical(value) && isscalar(value));
+   parser.parse(varargin{:});
    % A name already in lower case, such as configfile or a caller's 'config',
    % appears twice below. unique keeps one copy, so no script runs twice.
    tryscripts = unique([tryscripts lower(tryscripts)], ...
@@ -82,6 +93,16 @@ function ok = configureproject(projectpath, varargin)
    % the analyzer's unused-assignment report is silenced here.
    restorefolder = withcd(projectpath); %#ok<NASGU>
    projectpath = pwd;
+
+   % Acquire helper handles and folder cleanup before removing hosted helpers.
+   if parser.Results.resetpaths
+      folders = strsplit(path, pathsep);
+      selected = strcmp(folders, projectpath) | ...
+         strncmp(folders, [projectpath filesep], numel(projectpath)+1);
+      if any(selected)
+         rmpath(strjoin(folders(selected), pathsep));
+      end
+   end
 
    % ok reports success only when a script ran and none failed. A failure
    % persists. A later script that succeeds does not hide an earlier one that
@@ -174,7 +195,7 @@ function ok = configureproject(projectpath, varargin)
    % arrays, and the listing is relative to the project folder for the wildcard
    % reason above.
    ranhooks = {};
-   while true
+   while parser.Results.userhooks
       cd(projectpath)
       hookslist = dir(fullfile('userhooks', '*.m'));
       hookslist = hookslist(~[hookslist.isdir]);

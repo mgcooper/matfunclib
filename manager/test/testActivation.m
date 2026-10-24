@@ -110,10 +110,12 @@ classdef testActivation < matlab.unittest.TestCase
       end
 
       function testParserDefaultsDoNotLeak(testCase)
-         % Persistent parsing must distinguish each call's supplied options.
+         % A2 retains the owner's explicit request until an explicit update.
          activate('fixture', asproject=true, pathloc='-end', silent=true)
          testCase.verifyEqual(c6yfixture.marker(), 29)
          activate('fixture', asproject=true, silent=true)
+         testCase.verifyEqual(c6yfixture.marker(), 29)
+         activate('fixture', asproject=true, pathloc='-begin', silent=true)
          testCase.verifyEqual(c6yfixture.marker(), 17)
          activate('fixture', asproject=true, pathloc='-end', silent=true)
          testCase.verifyEqual(c6yfixture.marker(), 29)

@@ -1,13 +1,10 @@
 function teardownprojectdeps(projectname)
-   %TEARDOWNPROJECTDEPS Deactivate what resolving PROJECTNAME activated.
+   %TEARDOWNPROJECTDEPS Release PROJECTNAME's dependency reason.
    %
-   %  teardownprojectdeps(projectname) walks PROJECTNAME's depledger
-   %  entries newest-first (reverse activation order) and reverses each:
-   %  toolbox dependencies through deactivate, project dependencies
-   %  through the asproject path-removal mirror. The ledger only holds
-   %  transitions the resolver caused, so manually activated toolboxes
-   %  and dependencies that were already active before resolution are
-   %  never touched. Clears the ledger for PROJECTNAME when done.
+   %  teardownprojectdeps(projectname) releases the relation acquired by
+   %  resolveprojectdeps. Other direct, working and dependency owners survive.
+   %  Additional legacy transition receipts are reversed newest-first through
+   %  deactivate, with asproject=true for project entries.
    %
    %  A failure to reverse one entry warns and continues. The ledger keeps
    %  only the entries whose reversal failed, so a second call retries
@@ -22,6 +19,20 @@ function teardownprojectdeps(projectname)
    % See also: resolveprojectdeps, depledger, workoff
 
    narginchk(1, 1)
+   % The same ledger owns lifecycle relations and legacy transition receipts.
+   relation = ['dependency:project:' lower(char(projectname))];
+   if depledger('owns', relation)
+      snapshot = depledger('snapshot', relation);
+      index = strcmp({snapshot.owners.id}, relation);
+      nodes = snapshot.owners(index).nodes;
+      entries = depledger('list', projectname);
+      extra = entries(~ismember({entries.name}, {nodes.name}));
+      depledger('release', relation);
+      depledger('clear', projectname);
+      for k = numel(extra):-1:1
+         depledger('record', projectname, extra(k).kind, extra(k).name);
+      end
+   end
    projectname = char(projectname);
 
    entries = depledger('list', projectname);
@@ -32,6 +43,7 @@ function teardownprojectdeps(projectname)
          if strcmp(entries(k).kind, 'toolbox')
             deactivate(entries(k).name);
          else
+            getprojectfolder(entries(k).name);
             deactivate(entries(k).name, 'asproject', true);
          end
       catch teardownErr

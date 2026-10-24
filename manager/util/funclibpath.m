@@ -68,10 +68,21 @@ function oldpath = setfunclibpath(option)
    end
 
    % Generate a list of all sub-folders
-   subpaths = strsplit(genpath(mgetenv('MATLAB_HOME_PATH')), pathsep);
+   root = char(mgetenv('MATLAB_HOME_PATH'));
+   subpaths = strsplit(genpath(root), pathsep);
 
    % Remove ignored folders
-   ignorePaths = {'.git'; '.svn'; '.'; '..'; };
+   % Inspect descendant components only: a dot in a parent is not a hidden
+   % folder inside the requested home tree, including owned scratch checkouts.
+   keepfolder = false(size(subpaths));
+   for k = 1:numel(subpaths)
+      relative = subpaths{k}(numel(root)+1:end);
+      names = strsplit(relative, filesep);
+      keepfolder(k) = ~isempty(subpaths{k}) && ...
+         ~any(strncmp(names, '.', 1));
+   end
+   subpaths = subpaths(keepfolder);
+   ignorePaths = {};
    keep = @(folders, ignore) cellfun('isempty', (strfind(folders, ignore)));
 
    % custom remove for octave compatibility (see octaveignorepaths)
