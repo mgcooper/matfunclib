@@ -10,9 +10,9 @@ function cdproject(projectname)
    % See also cd, cddata, cdenv, cdfex, cdfunc, cdback, cdproject, cdtb, withcd
 
    thisdir = pwd();
-   cleanup = onCleanup( @() setenv('OLD_CWD', thisdir) );
    if nargin == 0
       projectname = getactiveproject();
    end
    cd(getprojectfolder(projectname));
+   setenv('OLD_CWD', thisdir);
 end

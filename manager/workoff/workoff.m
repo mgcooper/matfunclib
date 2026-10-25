@@ -1,14 +1,14 @@
 function workoff(varargin)
-   %WORKOFF Deactivate project and (optionally) update activefiles.
+   %WORKOFF Release working state and optionally update activefiles.
    %
    %    workoff(projectname)
    %    workoff('myproject', 'updatefiles', false)
    %
    %  Description
    %
-   %    WORKOFF(PROJECTNAME) removes project paths, unsets env vars, updates the
-   %    activefiles property of the projectdirectory to the currently open
-   %    files, and sets the 'default' project active.
+   %    WORKOFF(PROJECTNAME) releases its working reason and selects 'default'.
+   %    Direct and other dependency owners retain their paths and declarations.
+   %    With UPDATEFILES=TRUE it saves and closes editor files.
    %
    %    WORKOFF() Without any arguments deactivates the current active project
    %    and activates project "default".
@@ -46,6 +46,9 @@ function workoff(varargin)
    % - workon
 
    % parse inputs
+   % Repair the existing sibling-library bootstrap without reconfiguring work.
+   bootstrapfunctionpath();
+
    [projname, updatefiles] = parseinputs(mfilename, varargin{:});
 
    % deactivate the project
@@ -65,17 +68,9 @@ function workoff(varargin)
       setprojectfiles(projname);
    end
 
-   % close all currently open files
-   closeopenfiles();
-
-   % if this is not the default project, remove the project paths
-   if ~strcmpi(projname, 'default')
-
-      % full path to project folder
-      projpath = getprojectfolder(projname); % use 'namespace' for old behavior
-
-      % remove project paths
-      rmprojectpaths(projpath);
+   % Editor changes are opt-in; releasing work never releases direct owners.
+   if updatefiles
+      closeopenfiles();
    end
 
    % Deactivate exactly the dependencies this project's workon resolution
@@ -85,6 +80,7 @@ function workoff(varargin)
    % paths removed by this point, so the registry and environment must
    % not keep naming the project as active.
    try
+      depledger('release', ['working:project:' lower(projname)]);
       teardownprojectdeps(projname);
    catch teardownErr
       setprojectactive('default');

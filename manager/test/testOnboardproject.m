@@ -185,6 +185,40 @@ classdef testOnboardproject < matlab.unittest.TestCase
 
          ignorelines = readlines(fullfile(testCase.projDir, ".gitignore"));
          testCase.verifyEqual(nnz(ignorelines == "**/resources/*"), 1);
+         testCase.verifyEqual(nnz(ignorelines == "!**/resources/project/"), 1);
+         testCase.verifyEqual(nnz(ignorelines == ...
+            "**/resources/project/uuid-*.xml"), 1);
+      end
+
+      function testOnboardUpgradesTwoRulePolicy(testCase)
+         % Preserve owner text and append only the missing derived-file rule.
+         ignorefile = fullfile(testCase.projDir, '.gitignore');
+         original = ["# owner marker"; "**/resources/*"; ...
+            "!**/resources/project/"];
+         writelines(original, ignorefile);
+         onboardproject("alpha");
+         expected = fileread(ignorefile);
+         onboardproject("alpha");
+         returned = fileread(ignorefile);
+         testCase.verifyEqual(returned, expected);
+         lines = readlines(ignorefile);
+         testCase.verifyEqual(lines(1:3), original);
+         testCase.verifyEqual(nnz(lines == "**/resources/*"), 1);
+         testCase.verifyEqual(nnz(lines == "!**/resources/project/"), 1);
+         testCase.verifyEqual(nnz(lines == ...
+            "**/resources/project/uuid-*.xml"), 1);
+
+         % Git must ignore root UUID/cache files but retain real membership.
+         command = sprintf('git -C "%s" check-ignore --no-index -- ', ...
+            testCase.projDir);
+         [returned, ~] = system([command 'resources/cache.bin']);
+         expected = 0;
+         testCase.verifyEqual(returned, expected);
+         [returned, ~] = system([command 'resources/project/uuid-test.xml']);
+         testCase.verifyEqual(returned, expected);
+         [returned, ~] = system([command 'resources/project/hash/member.xml']);
+         expected = 1;
+         testCase.verifyEqual(returned, expected);
       end
 
       function testUnknownNameErrors(testCase)

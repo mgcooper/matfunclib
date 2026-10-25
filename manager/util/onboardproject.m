@@ -129,33 +129,37 @@ function restoreSession(entryPath)
 end
 
 function ensureGitPolicy(projectFolder)
-   %ENSUREGITPOLICY Append the resources/project git policy when missing.
-   %
-   % The block matches matfunclib's .gitignore verbatim. Presence of
-   % both patterns is the idempotence check, so a re-run appends
-   % nothing.
+   %ENSUREGITPOLICY Append missing Project-state rules without duplicating them.
 
    arguments
       projectFolder (1,1) string
    end
 
-   policy = [ ...
+   % UUID placeholders are derived; nested Project membership remains source.
+   rules = ["**/resources/*"; "!**/resources/project/"; ...
+      "**/resources/project/uuid-*.xml"];
+   heading = [ ...
       "# MATLAB Project state. Track resources/project, the project definition"
       "# openProject reads, so a fresh clone opens as a Project without running"
       "# the generator first. Ignore every other path under a resources/ folder:"
       "# MATLAB writes derived caches there, and a cached copy of another"
-      "# project's state is machine-local, not source."
-      "**/resources/*"
-      "!**/resources/project/"];
+      "# project's state is machine-local, not source."];
 
    gitignoreFile = fullfile(projectFolder, ".gitignore");
    existing = strings(0, 1);
    if isfile(gitignoreFile)
       existing = readlines(gitignoreFile);
    end
-   if any(existing == "**/resources/*") ...
-         && any(existing == "!**/resources/project/")
+   missing = rules(~ismember(rules, existing));
+   if isempty(missing)
       return
+   end
+
+   % Existing two-rule policies need only the UUID rule, preserving owner text.
+   if any(ismember(rules, existing))
+      policy = missing;
+   else
+      policy = [heading; missing];
    end
 
    % Append with one separating blank line; writelines with append

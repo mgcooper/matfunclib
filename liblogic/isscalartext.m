@@ -49,7 +49,7 @@ end
 
 %!test
 
-% ## add octave tests here
+% Octave compatibility is exercised by the native manager lookup qualification.
 
 %% LICENSE
 

@@ -1,8 +1,19 @@
 function repline(filename,str_find,str_repl,varargin)
+   %REPLINE Insert replacement text after matching lines.
+   % Preserve destination bytes on formatting and failed-open errors.
+   % Owned handles close on errors.
+   % Late write/close failures do not roll back bytes.
 
    opts = optionParser('appendblanks', varargin(:));
 
-   fid = fopen(filename,'r');        % Open File to read
+   % Keep legacy char/cell operation when the string predicate is unavailable.
+   hasString = exist('isstring', 'builtin') || exist('isstring', 'file');
+
+   % Own only this reader so assembly errors cannot leave its handle open.
+   fid = fopen(filename,'r');
+   if fid >= 0
+      readCleanup = onCleanup(@() fclose(fid));
+   end
    n = 1;
    newlines = {[]};
    while true
@@ -17,11 +28,19 @@ function repline(filename,str_find,str_repl,varargin)
             newlines{n} = '';
          end
 
-         % this allows str_repl to be multiple lines but I didn't check for
-         if iscellstr(str_repl)
+         % Keep text-array entries in column order, including empty strings.
+         if iscellstr(str_repl) || (hasString && isstring(str_repl))
             for m = 1:numel(str_repl)
                n = n+1;
-               newlines{n} = str_repl{m};
+               if iscell(str_repl)
+                  newlines{n} = str_repl{m};
+               else
+                  newlines{n} = str_repl(m);
+               end
+            end
+            if ~iscell(str_repl) && isempty(str_repl)
+               n = n+1;
+               newlines{n} = '';
             end
          else
             n = n+1;
@@ -49,13 +68,22 @@ function repline(filename,str_find,str_repl,varargin)
       end
       n = n+1;
    end
-   fclose(fid);
+   clear readCleanup
 
-   fid = fopen(filename,'w');            % Open file to write
+   % Finish native formatting before opening the destination destructively.
    for n=1:length(newlines)
-      fprintf(fid,'%s\n',newlines{n});
+      newlines{n} = sprintf('%s\n', newlines{n});
    end
-   fclose(fid);
+
+   % Preserve the existing in-place write and release only its owned handle.
+   fid = fopen(filename,'w');
+   if fid >= 0
+      writeCleanup = onCleanup(@() fclose(fid));
+   end
+   for n=1:length(newlines)
+      fprintf(fid,'%s',newlines{n});
+   end
+   clear writeCleanup
 
 end
 

@@ -66,11 +66,7 @@ function varargout = backupfile(filename, makecopy, makezip)
       elseif fileexists(fullpath_bk) || folderexists(fullpath_bk)
          warning('No backup made. Backup already exists: %s', fullpath_bk);
       else
-         try
-            copyfile(fullpath, fullpath_bk);
-         catch e
-            rethrow(e)
-         end
+         copyfile(fullpath, fullpath_bk);
 
          if makezip
             zip(fullpath_bk, fullpath_bk);
@@ -106,9 +102,6 @@ end
 function filedate = mkfiledate(dateformat)
    % Local shim so this bootstrapped copy has zero external dependencies
    % (matfunclib resolves mkfiledate from libsys instead).
-   if nargin < 1
-      dateformat = 'dd-MMM-yyyy_HH-mm-ss';
-   end
    filedate = strrep(char(datetime('now', 'Format', dateformat)), '-', '');
 end
 

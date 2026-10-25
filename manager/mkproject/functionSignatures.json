@@ -4,10 +4,29 @@
    {
       "inputs":
       [
-         {"name":"projectname", "kind":"required", "type":[["char"], ["row"]]},
+         {"name":"projectname", "kind":"required", "type":[["char","row"],["string","scalar"]]},
          {"name":"setfiles", "kind":"namevalue", "type":["logical","scalar"],"purpose":"Option", "default":"false"},
          {"name":"setactive", "kind":"namevalue", "type":["logical","scalar"],"purpose":"Option", "default":"false"},
-         {"name":"maketoolbox", "kind":"namevalue", "type":["logical","scalar"],"purpose":"Option", "default":"false"}
+         {"name":"maketoolbox", "kind":"namevalue", "type":["logical","scalar"],"purpose":"Option", "default":"false"},
+         {"name":"createMatlabProject", "kind":"namevalue", "type":["logical","scalar"], "purpose":"Create a MATLAB Project after successful unstaged adoption", "default":"true"}
+      ],
+      "outputs":
+      [
+         {"name":"success", "type":"struct", "purpose":"Copy, namespace and snapshot phase flags"},
+         {"name":"destination", "type":"char", "purpose":"Project folder or separate safe-copy folder"}
+      ]
+   },
+   "copytoolboxtemplate":
+   {
+      "inputs":
+      [
+         {"name":"projectname", "kind":"required", "type":[["char","row"],["string","scalar"]]},
+         {"name":"safecopy", "kind":"namevalue", "type":["logical","scalar"], "purpose":"Use a separate child folder for a nonempty destination", "default":"false"},
+         {"name":"forcecopy", "kind":"namevalue", "type":["logical","scalar"], "purpose":"Permit existing template file overwrites; safecopy takes precedence", "default":"false"}
+      ],
+      "outputs":
+      [
+         {"name":"msg", "type":"struct", "purpose":"Copy flags and actual PROJECT_FOLDER_PATH"}
       ]
    }
 }

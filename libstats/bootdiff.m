@@ -19,12 +19,12 @@ function results = bootdiff(data, nboot, alpha, ndraws)
    %
    %   Outputs: - RESULTS is a structure with fields:
    %       * boot_medians: bootstrapped medians for each dataset.
-   %       * median_diff: difference in medians compared to the first dataset.
+   %       * median_diff: signed difference, each dataset minus the first.
    %       * CI_lower: lower bound of the confidence interval for each
    %       difference.
    %       * CI_upper: upper bound of the confidence interval for each
    %       difference.
-   %       * significant_diff: boolean array indicating if the difference is
+   %       * h_bootdiff: boolean array indicating if the difference is
    %       significant.
    %
    % See also: bootci
@@ -44,7 +44,7 @@ function results = bootdiff(data, nboot, alpha, ndraws)
    if nargin < 4 || isempty(ndraws)
       ndraws = [ones(numel(data), 1) nsamples(:)];
    else
-      if numel(ndraws) == 1
+      if isscalar(ndraws)
          ndraws = [ones(numel(data), 1) ndraws.*ones(numel(data), 1)];
       else
          assert(numel(ndraws) == numel(data), ...
@@ -68,8 +68,8 @@ function results = bootdiff(data, nboot, alpha, ndraws)
 
    % Compare all datasets to the first one
    for m = 1:numel(data) - 1
-      diff_medians = abs(boot_medians(:,1) - boot_medians(:,m+1));
-      %diff_medians = boot_medians(:,m+1) - boot_medians(:,1);
+      % Keep the sign so a null interval can contain zero.
+      diff_medians = boot_medians(:,m+1) - boot_medians(:,1);
       median_diff(m) = median(diff_medians);
 
       % Confidence interval

@@ -134,8 +134,6 @@ function varargout = getCases(varargin)
    % Load relevant code
    try
       fid = fopen(fileName);
-      fidall = 'all';
-      OC  = onCleanup(@() any(fid==fopen(fidall)) && fclose(fid));
    catch ME
       ME2 = MException([mfilename ':io_error'],...
          'Could not open source file.');
@@ -145,6 +143,9 @@ function varargout = getCases(varargin)
    assert(fid >= 0,...
       [mfilename ':io_error'],...
       'Could not open source file.');
+
+   % One guard owns the valid handle until reading finishes or fails.
+   OC = onCleanup(@() fclose(fid));
 
    % Read all code
    try
@@ -156,13 +157,12 @@ function varargout = getCases(varargin)
       code = regexprep(code, '\s*$', '');     % Remove trailing whitespace
 
    catch ME
-      fclose(fid);
       ME2 = MException([mfilename ':read_error'],...
          'Could not read file.');
       throw(addCause(ME2, ME));
    end
 
-   fclose(fid);
+   clear OC
    clear fid filename
 
    % We're going to shrink the code a lot. The callsite is a line number,

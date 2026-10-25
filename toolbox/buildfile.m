@@ -1,5 +1,5 @@
 function plan = buildfile
-   %BUILDFILE Build plan for the toolbox: check, test, contents, release.
+   %BUILDFILE Build plan: check, test, contents, docs and release.
    %
    % This file lives at the project root because buildtool discovers
    % build files only in the current folder and its parents. A buildfile
@@ -31,18 +31,17 @@ function plan = buildfile
    % function must accept a TaskContext object as its first input, even
    % if the task ignores it.
    %
-   % The build tool generates task names from task function names by
-   % removing the "Task" suffix (testTask becomes the task "test"), and
-   % treats the first help text line (the H1 line) of the task function
-   % as the task description.
+   % The build tool removes the "Task" suffix from task function names
+   % (testTask becomes the task "test"). It uses the task function's first
+   % help text line (the H1 line) as the task description.
 end
 
 function checkTask(context)
    % Identify code issues
    %
-   % Checks everything the toolbox ships plus the tests, scoped
-   % explicitly from the plan root so the result is the same no matter
-   % which folder buildtool was invoked from. The bar is zero issues.
+   % The task checks everything the toolbox ships plus the tests, starting
+   % from the plan root. The result does not depend on buildtool's starting
+   % folder. The bar is zero issues.
 
    arguments
       context (1,1) matlab.buildtool.TaskContext
@@ -109,9 +108,25 @@ function releaseTask(context)
    releasefile();
 end
 
+function docsTask(context)
+   % Build documentation with the explicitly configured m2html dependency
+   % Documentation remains independent of release packaging prerequisites.
+   arguments
+      context (1,1) matlab.buildtool.TaskContext
+   end
+
+   % Use the project's stamped tooling and restore the caller's path.
+   root = context.Plan.RootFolder;
+   originalPath = path;
+   cleanup = onCleanup(@() path(originalPath));
+   addpath(fullfile(root, "toolbox"))
+   feval(shippednamespace(root) + ".internal.makedocs");
+   clear cleanup
+end
+
 function files = listCodeFiles(folder)
-   % Return every analyzable code file under a folder (.m and .mlx, the
-   % types codeIssues supports), as a string column, so live scripts
+   % Return every analyzable code file under a folder as a string column.
+   % Include .m and .mlx, the types codeIssues supports, so live scripts
    % cannot bypass the check task.
 
    arguments

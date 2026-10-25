@@ -2,7 +2,8 @@ function varargout = requiretoolbox(tbname)
    %REQUIRETOOLBOX Ensure a registered toolbox is active.
    %
    %  requiretoolbox(tbname) activates toolbox TBNAME (without printing a
-   %  message) when it is not already active, and does nothing when it is.
+   %  message) when it is not already active. It acquires a direct reason even
+   %  when another owner already makes the toolbox available.
    %
    %  activated = requiretoolbox(tbname) returns true when this call
    %  activated the toolbox and false when it was already active.
@@ -19,8 +20,7 @@ function varargout = requiretoolbox(tbname)
    % declarative form is an mproject.toml [dependencies] toolboxes entry,
    % which workon resolves up front (matfunclib's own manifest declares
    % the toolboxes its library functions require). Activation here counts
-   % as a direct user action: it is not recorded in the depledger, so
-   % workoff never reverses it.
+   % as a direct user action in depledger, so workoff never reverses it.
    %
    % Written in Octave-compatible style (no arguments block); part of the
    % manifest layer, which must run under Octave per the DesignSpec.
@@ -40,10 +40,14 @@ function varargout = requiretoolbox(tbname)
 
    tbpath = toolboxes.source{tbidx};
    onpath = any(strcmp(strsplit(path(), pathsep()), tbpath));
-   activated = false;
-   if ~(logical(toolboxes.active(tbidx)) && onpath)
+   activated = ~(logical(toolboxes.active(tbidx)) && onpath);
+   owner = ['direct:toolbox:' lower(tbname)];
+   if activated
       activate(tbname, 'silent', true);
-      activated = true;
+   elseif ~depledger('owns', owner)
+      % Adopt an already available dependency without changing its placement.
+      options = activationoptions(tbname, 'silent', true);
+      depledger('adopt', owner, activationgraph(tbname, options));
    end
    if nargout > 0
       varargout{1} = activated;

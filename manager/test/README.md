@@ -20,10 +20,26 @@ independent literal results. It covers default checkout precedence, explicit
 ordering, exclusions, ordinary toolbox activation, goto and failure state.
 The fixtures restore the caller's path, folder and redirected environment.
 
+`testActivationLifecycle` covers separate direct, working and dependency owners,
+shared and nested dependencies, environment conflicts, failed entry, user path
+edits, cached Setup selection and repair. Its bootstrap regression checks
+checkout precedence after sibling-library paths are restored.
+Run only the activation suites by replacing the batch expression with:
+
+```matlab
+assertSuccess(runtests({fullfile(getenv('C6Y_TESTROOT'),'manager','test','testActivation'), ...
+   fullfile(getenv('C6Y_TESTROOT'),'manager','test','testActivationLifecycle')}))
+```
+
+Read the [activation guide](../ACTIVATION.md) for ownership and recovery rules.
+Use isolated preferences and scratch copies for native Project integration.
+Do not open a live implementation Project as a test fixture.
+
 Project activation adds paths without opening a MATLAB Project or disabling an
 add-on. An explicit `pathloc='-end'` retains append behavior. Exclusions affect
 paths being added; they do not remove paths already present in the session.
 `which -all` alone does not establish every folder's presence on the path.
 The empty startup file prevents the test process from running HOME startup hooks.
-Native Octave activation still fails parsing `pathadd`'s arguments block.
-`matfunclib-9ta.1` and `matfunclib-9ta.5` retain its parser and exclusion work.
+The core GNU Octave activation smoke test passes through built-in path operations.
+That result does not qualify full boot, registry writes or working transitions.
+Keep the broader Octave parser, exclusion and registry-write work separate.

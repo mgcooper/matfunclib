@@ -1,9 +1,11 @@
 function proj = projectfile(buildOption, projectName, codeFolders, opts)
    %PROJECTFILE File to create a matlab project.
    %
-   % proj = projectfile('MyProject', 'toolbox') creates a new project called
-   % MyProject.prj and adds all files in the toolbox/ directory to the project.
+   % proj = projectfile('create', 'MyProject', 'toolbox') creates MyProject.prj
+   % and adds all files in the toolbox/ directory to the project.
    % Files in the top level directory are not added to the project.
+   % projectfile('update') converges membership, imports missing in-project
+   % requirements and refreshes MATLAB's dependency cache.
    %
    % list = projectfile('listfiles') returns the open project's file
    % list as a string column (requires an open MATLAB Project; untested
@@ -66,7 +68,7 @@ function proj = projectfile(buildOption, projectName, codeFolders, opts)
          end
          return
 
-      case 'create'
+      case {'create', 'update'}
          % Define the sub folders to add to the project
          codeFolders = parseCodeFolders(codeFolders, projectFolder, ...
             projectName, buildOption, mfilename);
@@ -88,7 +90,8 @@ function proj = projectfile(buildOption, projectName, codeFolders, opts)
             addProjectFolders=opts.addCodeFiles, ...
             addChildFiles=opts.addCodeFiles, ...
             projectSubfolders=subfolders, ...
-            ignoredSubFolders=opts.ignoreFolders(:).');
+            ignoredSubFolders=opts.ignoreFolders(:).', ...
+            sync=buildOption == "update");
 
       case 'listfiles'
          % This should probably be an internal function or in a new namespace

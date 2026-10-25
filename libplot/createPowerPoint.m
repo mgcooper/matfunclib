@@ -316,7 +316,7 @@ function USE_EXPORTTOPPTX = chooseReportGenerator(kwargs)
          end
       end
    end
-   if ~USE_EXPORTTOPPTX && ~tbx.internal.getfeature("MATLAB Report Generator")
+   if ~USE_EXPORTTOPPTX && ~license('test', 'MATLAB_Report_Gen')
       error('Report generator not available')
    end
 end

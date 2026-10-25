@@ -4,8 +4,9 @@ function varargout = todatetime(T, varargin)
    %  [T, TF, DATETYPE] = TODATETIME(T) returns input T converted to datetime
    %  format, logical TF indicating if the conversion was successful, and the
    %  inferred input date type DATETYPE which is the value of the 'ConvertFrom'
-   %  property passed to DATETIME(X, 'CONVERTFROM', DATETYPE). If the conversion
-   %  was not successful, then DATETYPE = 'none', and T is returned unaltered.
+   %  property passed to DATETIME(X, 'CONVERTFROM', DATETYPE). Plain conversion
+   %  and datetime input report 'datetime'. If conversion fails, DATETYPE is
+   %  'none' and T is returned unaltered, including its original type.
    %
    %  [T, _] = TODATETIME(T, DATETYPE) uses the specified input DATETYPE to try
    %  the conversion.
@@ -19,6 +20,9 @@ function varargout = todatetime(T, varargin)
 
    % PARSE INPUTS
    narginchk(1,2)
+
+   % Preserve the caller's input if every conversion attempt fails.
+   original = T;
 
    % If a cell array of strings was provided, convert to string
    if iscell(T) && all(ischarlike(T))
@@ -56,6 +60,7 @@ function varargout = todatetime(T, varargin)
 
    % MAIN CODE
    tf = false;
+   datatype = 'none';
 
    ii = 0;
    while ~tf && ii <= numel(menu)-1
@@ -63,7 +68,8 @@ function varargout = todatetime(T, varargin)
       try
          T = datetime(T,'ConvertFrom', menu{ii});
          tf = true;
-      catch e
+         datatype = menu{ii};
+      catch
       end
    end
 
@@ -75,18 +81,20 @@ function varargout = todatetime(T, varargin)
       try
          T = datetime(T);
          tf = true;
-      catch e
+         datatype = 'datetime';
+      catch
       end
    end
 
    if ~tf
+      T = original;
       wid = 'MATFUNCLIB:libtime:convertToDatetimeFailed';
       msg = 'unable to convert input T to datetime';
       warning(wid, msg)
    end
 
    % PARSE OUTPUTS
-   [varargout{1:nargout}] = dealout(T, tf, ifelse(tf, menu{ii}, 'none'));
+   [varargout{1:nargout}] = dealout(T, tf, datatype);
 
 end
 

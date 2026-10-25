@@ -33,7 +33,7 @@ function manifest = readmanifest(projectfolder)
    projectfolder = char(projectfolder);
 
    manifest = struct('name', '', 'projects', {{}}, 'toolboxes', {{}}, ...
-      'file', '');
+      'file', '', 'environment', struct());
 
    % A folder that does not exist is a caller defect (a stale registry
    % folder, a wrong root), not a project without a manifest. The empty
@@ -50,6 +50,22 @@ function manifest = readmanifest(projectfolder)
    manifest.file = tomlfile;
 
    data = readtoml(tomlfile);
+
+   % Only literal, explicitly declared keys may be owned during activation.
+   if isfield(data, 'activation') && isfield(data.activation, 'environment')
+      environment = data.activation.environment;
+      keys = fieldnames(environment);
+      reserved = {'MATLAB_ACTIVE_PROJECT', 'MATLAB_ACTIVE_PROJECT_PATH', ...
+         'MATLAB_ACTIVE_PROJECT_DATA_PATH'};
+      for k = 1:numel(keys)
+         if any(strcmpi(keys{k}, reserved)) || ...
+               ~ischar(environment.(keys{k}))
+            error('matfunclib:readmanifest:badEnvironment', ...
+               'Activation environment keys require literal text and must not select a working project.');
+         end
+      end
+      manifest.environment = environment;
+   end
 
    if isfield(data, 'project') && isfield(data.project, 'name')
       manifest.name = char(data.project.name);

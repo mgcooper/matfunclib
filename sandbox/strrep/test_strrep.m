@@ -107,5 +107,8 @@ str = strrepin(lower('YYYY'), old, lower(new))   % msgmsgmsgmsg
 
 
 
+% Copied Command Window output, retained as a non-executable reference.
+%{
 ans =
     'Hello World Hi'  % only 'hello' is replaced, not 'Hello'
+%}

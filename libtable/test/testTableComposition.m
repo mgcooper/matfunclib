@@ -142,5 +142,100 @@ classdef testTableComposition < matlab.unittest.TestCase
             timetable(days(0), 1)), 'stacktables:MixedTypes')
          testCase.verifyError(@() stacktables(), 'stacktables:EmptyInput')
       end
+      function explicitVerticalPreservesDefault(testCase)
+         % The dimension option must retain the accepted vertical path.
+         left = table([2; 1], [20; 10], 'VariableNames', {'x', 'a'});
+         right = table(3, 30, 'VariableNames', {'x', 'b'});
+         expected = table([2; 1; 3], [20; 10; NaN], [NaN; NaN; 30], ...
+            'VariableNames', {'x', 'a', 'b'});
+         returned = stacktables(left, right, Dimension=1);
+         testCase.verifyEqual(returned, expected)
+      end
+      function horizontalPreservesDataAndVariableOrder(testCase)
+         % Horizontal composition must retain char data without conversion.
+         left = table([1; 2], ['a'; 'b'], 'VariableNames', {'z', 'label'});
+         right = table([3; 4], 'VariableNames', {'a'});
+         returned = stacktables(left, right, Dimension=2);
+         expected = table([1; 2], ['a'; 'b'], [3; 4], ...
+            'VariableNames', {'z', 'label', 'a'});
+         testCase.verifyEqual(returned, expected)
+      end
+      function horizontalRequiresCompatibleRows(testCase)
+         % Labels must agree even when the caller omits them from the output.
+         left = table([1; 2], 'VariableNames', {'a'}, ...
+            'RowNames', {'one', 'two'});
+         right = table([3; 4], 'VariableNames', {'b'}, ...
+            'RowNames', {'one', 'two'});
+         returned = stacktables(left, right, Dimension=2);
+         testCase.verifyEqual(returned.Properties.RowNames, {'one'; 'two'})
+         returned = stacktables(left, right, Dimension=2, KeepRowNames=false);
+         testCase.verifyEmpty(returned.Properties.RowNames)
+         right.Properties.RowNames = {'two', 'one'};
+         testCase.verifyError(@() stacktables(left, right, Dimension=2, ...
+            KeepRowNames=false), 'stacktables:RowIdentityMismatch')
+         right.Properties.RowNames = {};
+         testCase.verifyError(@() stacktables(left, right, Dimension=2), ...
+            'stacktables:RowIdentityMismatch')
+      end
+      function horizontalTimetablesRequireOrderedTimes(testCase)
+         % Matching times retain order; reordered times must not trigger a join.
+         left = timetable(days([2; 1]), [1; 2], 'VariableNames', {'a'});
+         right = timetable(days([2; 1]), [3; 4], 'VariableNames', {'b'});
+         returned = stacktables(left, right, Dimension=2);
+         expected = timetable(days([2; 1]), [1; 2], [3; 4], ...
+            'VariableNames', {'a', 'b'});
+         testCase.verifyEqual(returned, expected)
+         right.Properties.RowTimes = days([1; 2]);
+         testCase.verifyError(@() stacktables(left, right, Dimension=2), ...
+            'stacktables:RowIdentityMismatch')
+      end
+      function horizontalPreservesEmptyRowContext(testCase)
+         % Empty variables and empty rows must not erase the other input's data.
+         emptyColumns = table('Size', [2 0]);
+         data = table([1; 2], 'VariableNames', {'a'});
+         returned = stacktables(emptyColumns, data, Dimension=2);
+         testCase.verifyEqual(returned, data)
+         returned = stacktables(data, emptyColumns, Dimension=2);
+         testCase.verifyEqual(returned, data)
+         returned = stacktables(emptyColumns, emptyColumns, Dimension=2);
+         testCase.verifySize(returned, [2 0])
+         left = table(zeros(0, 1), 'VariableNames', {'a'});
+         right = table(strings(0, 1), 'VariableNames', {'b'});
+         returned = stacktables(left, right, Dimension=2);
+         testCase.verifySize(returned, [0 2])
+         testCase.verifyEqual(returned.Properties.VariableNames, {'a', 'b'})
+         emptyTime = table2timetable(emptyColumns, 'RowTimes', days([2; 1]));
+         timeData = timetable(days([2; 1]), [1; 2], 'VariableNames', {'a'});
+         returned = stacktables(emptyTime, timeData, Dimension=2);
+         testCase.verifyEqual(returned, timeData)
+         returned = stacktables(timeData([], :), emptyTime([], :), Dimension=2);
+         testCase.verifySize(returned, [0 1])
+         testCase.verifyEqual(returned.Properties.RowTimes, days(zeros(0, 1)))
+      end
+      function horizontalRejectsInvalidComposition(testCase)
+         % Rejection prevents automatic renaming or row alignment.
+         left = table([1; 2], 'VariableNames', {'a'});
+         testCase.verifyError(@() stacktables(left, left, Dimension=2), ...
+            'stacktables:DuplicateVariables')
+         right = table(3, 'VariableNames', {'b'});
+         testCase.verifyError(@() stacktables(left, right, Dimension=2), ...
+            'stacktables:HeightMismatch')
+         testCase.verifyError(@() stacktables(left, Dimension=0), ...
+            'stacktables:InvalidDimension')
+         testCase.verifyError(@() stacktables(left, Dimension=NaN), ...
+            'stacktables:InvalidDimension')
+         testCase.verifyError(@() stacktables(left, timetable(days(0), 1), ...
+            Dimension=2), 'stacktables:MixedTypes')
+      end
+      function synchronizationRetainsVerticalConsumerBehavior(testCase)
+         % The synchronization caller still stacks repeated times by input.
+         times = datetime(2020, 1, 1) + days([0; 1; 2]);
+         left = timetable(times([1 3]), [10; 30], 'VariableNames', {'x'});
+         right = timetable(times([2 3]), [20; 40], 'VariableNames', {'x'});
+         returned = synchronizeTimeTables(left, right, ...
+            newTimes=times, stacktables=true);
+         testCase.verifyEqual(returned.Properties.RowTimes, [times; times])
+         testCase.verifyEqual(returned.x, [10; NaN; 30; NaN; 20; 40])
+      end
    end
 end

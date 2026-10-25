@@ -17,7 +17,7 @@
    {
       "inputs":
       [
-         {"name":"subfolder", "kind":"ordered", "type":"choices=tbx.internal.completions('folders')", "purpose":"the subfolder to append to the toolbox rootpath"}
+         {"name":"subfolder", "kind":"ordered", "repeating":true, "type":"choices=tbx.internal.completions('folders')", "purpose":"Path components appended to the toolbox folder"}
       ],
       "outputs":
       [
@@ -44,16 +44,17 @@
    {
       "inputs":
       [
-         {"name":"projectpath", "kind":"required", "type":[["char", "row"],["string", "scalar"],["cell", "scalar"]], "purpose":"the project folder which contains the package namespace folder(s)"},
-         {"name":"old_prefix", "kind":"required", "type":[["char", "row"],["string", "scalar"],["cell", "scalar"]], "purpose":"the package prefix (with + omitted) which is to be removed"},
-         {"name":"new_prefix", "kind":"required", "type":[["char", "row"],["string", "scalar"],["cell", "scalar"]], "purpose":"the package prefix (with + omitted) which is to be inserted"},
-         {"name":"dryrun", "kind":"ordered", "type":["logical", "scalar"], "purpose":"Option", "default":"true"}
+         {"name":"pathname", "kind":"required", "type":[["char", "row"],["string", "scalar"]], "purpose":"Folder whose MATLAB and JSON files are inspected"},
+         {"name":"oldPrefix", "kind":"required", "type":[["char", "row"],["string", "scalar"]], "purpose":"Existing package identifier; optional leading + or trailing dot"},
+         {"name":"newPrefix", "kind":"required", "type":[["char", "row"],["string", "scalar"]], "purpose":"Replacement package identifier; optional leading + or trailing dot"},
+         {"name":"dryrun", "kind":"ordered", "type":["logical", "scalar"], "purpose":"True plans changes without writing; false writes with rollback on failure", "default":"true"}
       ],
       "outputs":
       [
-         {"name":"msg", "type":"string", "purpose":"Information about the operation"}
+         {"name":"changed", "type":"string", "purpose":"Paths whose content changes"},
+         {"name":"replacement", "type":"cell", "purpose":"Planned uint8 byte vectors aligned with changed paths"}
       ],
-      "description":"Replace a namaspace prefix"
+      "description":"Rewrite namespace tokens while preserving source and provenance catalogues"
    },
    "tbx.internal.privatefunction":
    {
@@ -71,7 +72,7 @@
    {
       "inputs":
       [
-         {"name":"option", "type":["choices={'-backup', '-nobackup'}"]}
+         {"name":"option", "kind":"ordered", "type":["choices={'-backup', '-nobackup'}"], "default":"-backup"}
       ],
       "description":"Make contents.m for each toolbox folder including packages"
    },

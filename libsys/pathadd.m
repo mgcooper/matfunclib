@@ -3,8 +3,8 @@ function varargout = pathadd(pathlist, addSubPaths, pathAppend, ignorePaths, opt
    %
    % This function adds specified paths to MATLAB's search path. By default,
    % it adds the current directory and all its subdirectories, ignoring
-   % standard MATLAB special directories, as well as '.git', '.svn,', 'CVS',
-   % '.' and '..'.
+   % standard MATLAB special directories, hidden subfolders (including '.git',
+   % '.svn', '.' and '..') and 'CVS'. Other dots in folder names remain valid.
    %
    % pathadd() % adds current directory and subdirectories
    %
@@ -18,13 +18,15 @@ function varargout = pathadd(pathlist, addSubPaths, pathAppend, ignorePaths, opt
    % pathAppend: char or string, '-begin' adds specified folders to the top of
    % the search path, '-end' adds them to the end. Default is '-end'.
    %
-   % ignorePaths: char, cellstr, or string array of patterns to ignore. Any path
-   % containing a folder that matches the pattern will be removed. Paths are
+   % ignorePaths: char, cellstr, or string array of substring patterns to ignore.
+   % Any generated path containing a supplied pattern will be removed. Paths are
    % generated using genpath, which ignores folders named private, folders that
    % begin with the @ character (class folders), folders that begin with the +
    % character (package folders), folders named resources, or subfolders within
    % any of these. Therefore these will be ignored by default. In addition,
-   % '.git', '.svn,', 'CVS', '.' and '..' are ignored.
+   % hidden folders (including '.git', '.svn', '.' and '..') and 'CVS' are
+   % ignored below each requested root. Hidden or dotted ancestors do not
+   % exclude the requested root unless a supplied pattern matches them.
    %
    % See also: addpath, rmpath
 
@@ -42,8 +44,11 @@ function varargout = pathadd(pathlist, addSubPaths, pathAppend, ignorePaths, opt
    withwarnoff({'MATLAB:mpath:nameNonexistentOrNotADirectory', ...
       'MATLAB:rmpath:DirNotFound'});
 
-   % Add the default ignorePaths to the provided ones.
-   ignorePaths = [ignorePaths; ".git"; ".svn"; "CVS"; "."; ".."; "resources"];
+   % Default exclusions use folder components; custom patterns stay unchanged.
+   seps = {filesep};
+   if ispc
+      seps = {'/', '\'};
+   end
 
    % Store the original path
    oldpath = path;
@@ -56,11 +61,27 @@ function varargout = pathadd(pathlist, addSubPaths, pathAppend, ignorePaths, opt
          % Generate a list of all sub-folders
          subpaths = strsplit(genpath(pathlist(n)), pathsep);
 
-         % Remove ignored folders
+         % Match genpath's normalized descendant prefix; keep the explicit root.
+         rootlength = strlength(fullfile(pathlist(n), ""));
+         keepDefault = false(size(subpaths));
+         keepDefault(1) = ~isempty(subpaths{1});
+         for k = 2:numel(subpaths)
+            names = strsplit(subpaths{k}(rootlength+1:end), seps);
+            keepDefault(k) = ~isempty(subpaths{k}) ...
+               && ~any(startsWith(names, '.') | strcmp(names, 'CVS'));
+         end
+         subpaths = subpaths(keepDefault);
+
+         % Supplied patterns retain their full-path substring matching.
          keep = @(folders, ignore) cellfun('isempty', (strfind(folders, ignore)));
 
          for m = 1:numel(ignorePaths)
             subpaths = subpaths(keep(subpaths, ignorePaths(m)));
+         end
+
+         % An empty selection has no paths to add or remove.
+         if isempty(subpaths)
+            continue
          end
 
          % Rebuild the path string. Insert platform-specific path separator

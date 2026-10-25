@@ -66,12 +66,10 @@ function varargout = listfiles(folderlist, opts)
       'UniformOutput', false);
 
    % Ensure the file list is a column vector in the requested format.
-   if iscell(list)
-      if opts.asstruct % || numel(list) > 1
-         list = vertcat(list{:});
-      elseif opts.aslist && all(cellfun(@(c) isstring(c) || iscell(c), list))
-         list = vertcat(list{:});
-      end
+   if opts.asstruct % || numel(list) > 1
+      list = vertcat(list{:});
+   elseif opts.aslist && all(cellfun(@(c) isstring(c) || iscell(c), list))
+      list = vertcat(list{:});
    end
 
    % Parse outputs

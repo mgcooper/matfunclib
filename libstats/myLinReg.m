@@ -3,7 +3,7 @@ function [fit,S ] = myLinReg( x,y )
    %
    %   [fit,S ] = myLinReg( x,y )
    %
-   % See also: myfit
+   % See also: modelfit
 
    % xnaninds = find(isnan(x));
    % ynaninds = find(isnan(y));

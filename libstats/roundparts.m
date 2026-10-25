@@ -4,6 +4,7 @@ function rounded_parts = roundparts(parts, method, kwargs)
    %    rounded_parts = ROUNDPARTS(parts)
    %    rounded_parts = ROUNDPARTS(parts, method)
    %    rounded_parts = ROUNDPARTS(parts, method, binedges=binedges)
+   %    rounded_parts = ROUNDPARTS(parts, method, sum=total)
    %
    %  Description:
    %
@@ -44,19 +45,28 @@ function rounded_parts = roundparts(parts, method, kwargs)
    %    ROUNDED_PARTS = ROUNDPARTS(_, BINEDGES=BINEDGES) allows for binning
    %    of the parts before rounding. The 'binedges' should be a vector
    %    specifying the edges of the bins. The function will sum the parts within
-   %    each bin, round the bin sums to ensure they sum to 100%, and then
-   %    distribute the rounded values back to the individual parts within each
-   %    bin.
+   %    each bin, apply the selected method to those sums, and distribute each
+   %    bin's rounded total proportionally among its members. Ordinary rounding
+   %    is retained when the members sum to that bin total. Otherwise, their
+   %    quotas are rounded down and the remaining units go to the largest
+   %    fractional remainders; exact ties retain the original member order.
+   %    This preserves each feasible bin total. Empty or zero-weight bins remain
+   %    zero when their award is zero. A nonzero award for such a bin raises
+   %    roundparts:InfeasibleBinAward because no proportional allocation exists.
+   %
+   %    ROUNDED_PARTS = ROUNDPARTS(_, SUM=TOTAL) sets the target sum to TOTAL.
+   %    Supply parts that sum to TOTAL before rounding. The default is 100.
    %
    %  Inputs:
    %
-   %    parts    - A vector of percentages that sum to 100% before rounding.
+   %    parts    - A vector of values that sum to the target before rounding.
    %    method   - (Optional) A string specifying the rounding method.
    %    binedges - (Optional) A vector specifying bin edges.
+   %    sum      - (Optional) Target sum for rounding (default 100).
    %
    %  Outputs:
    %
-   %    rounded_parts - A vector of rounded percentages summing to 100%.
+   %    rounded_parts - Rounded values preserving feasible bin totals.
    %
    %  Example:
    %
@@ -91,10 +101,21 @@ function rounded_parts = roundparts(parts, method, kwargs)
          in = bins == n;
          binned_sum = sum(parts(in));
          if binned_sum > 0
-            rounded_parts(in) = (parts(in) / binned_sum) * binned_parts(n);
+            quotas = (parts(in) / binned_sum) * binned_parts(n);
+            rounded_bin = round(quotas);
+
+            % Correct only bins whose rounded members miss their award.
+            if sum(rounded_bin) ~= binned_parts(n)
+               rounded_bin = hamilton_method(quotas, binned_parts(n));
+            end
+            rounded_parts(in) = rounded_bin;
+         elseif binned_sum == 0 && binned_parts(n) ~= 0
+            % Zero total weight cannot distribute a nonzero selected award.
+            error('roundparts:InfeasibleBinAward', ...
+               ['Cannot distribute award %g for bin %d ' ...
+               'with zero total weight.'], binned_parts(n), n);
          end
       end
-      rounded_parts = round(rounded_parts);
       return
    end
 
@@ -115,7 +136,7 @@ function rounded_parts = hamilton_method(parts, total)
    integers = floor(parts);
    remainders = parts - integers;
 
-   % Calculate how much is left to reach 100%
+   % Calculate how much is left to reach the requested total
    deficit = total - sum(integers);
 
    % Sort indices by remainder (largest to smallest)
@@ -144,13 +165,13 @@ function rounded_parts = webster_method(parts, total)
    rounded_parts = accumarray(idx, 1, [numel(parts), 1]);
 end
 
-function rounded_parts = adams_method(parts)
+function rounded_parts = adams_method(parts, total)
    % Initial rounding up
    ceiling_parts = ceil(parts);
    remainders = ceiling_parts - parts;
 
-   % Calculate how much needs to be removed to reach 100%
-   surplus = sum(ceiling_parts) - 100;
+   % Calculate how much needs to be removed to reach the requested total
+   surplus = sum(ceiling_parts) - total;
 
    % Sort indices by remainder (smallest to largest)
    [~, indices] = sort(remainders, 'ascend');

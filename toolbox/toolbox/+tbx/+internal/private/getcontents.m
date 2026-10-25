@@ -145,31 +145,27 @@ function [cont,dirflag] = main(directory,str)
       list{n} = fullfile(directory,list{n});
    end
 
-   if nargin > 1
-      % find filename extensions
-      exts = cell(size(list));
-      for n = 1:length(list)
-         [~,~,exts{n}] = fileparts(list{n});
-      end
-      % filter
-      if strncmp(str,'*.',2) % if extensions are requested
-         ext = str(2:end);
-         str = 'ext';
-      end
-      switch lower(str)
-         case 'files'
-            Y = ~dirbool;
-         case 'folders'
-            Y = dirbool;
-         case 'ext'
-            Y = strcmp(exts,ext);
-         case 'all'
-            Y = true(size(dirbool));
-         otherwise % use literal search string
+   % find filename extensions
+   exts = cell(size(list));
+   for n = 1:length(list)
+      [~,~,exts{n}] = fileparts(list{n});
+   end
+   % filter
+   if strncmp(str,'*.',2) % if extensions are requested
+      ext = str(2:end);
+      str = 'ext';
+   end
+   switch lower(str)
+      case 'files'
+         Y = ~dirbool;
+      case 'folders'
+         Y = dirbool;
+      case 'ext'
+         Y = strcmp(exts,ext);
+      case 'all'
+         Y = true(size(dirbool));
+      otherwise % use literal search string
          Y = contains(list,str);
-      end
-   else
-      Y = true(size(list));
    end
 
    % return search results

@@ -159,18 +159,20 @@ function varargout = dealout(varargin)
    if wasonestruct
       try
          args = struct2cell(args{:});
-      catch e
+      catch
 
       end
    end
 
-   % Require fewer or same outputs as inputs (but not vise versa).
-   if nargout > numel(args)
+   % Count expanded values without changing the one-output cell return.
+   available = numel(args);
+   if wasonecell && nargout > 1
+      available = numel(args{1});
+   end
+   if nargout > available
       eid = 'custom:dealout:OutputsExceedInputs';
       emsg = 'Number of requested outputs cannot exceed the number of inputs.';
-
-      % This throws the same issue the try-catch handles, so deactivated it.
-      % error(eid, emsg)
+      error(eid, emsg)
    end
 
    % Deal elements of cell array args to varargout, in order.
@@ -188,7 +190,7 @@ function varargout = dealout(varargin)
       % output, but CellArray contains multiple arguments intended to be dealt
       % to multiple outputs. In that case, the entire CellArray is returned.
 
-   catch e
+   catch
       % Syntax is [out1, out2, ..., outN] = dealout(CellArray)
       % assert(wasonecell || wasonestruct)
       varargout = args{:};
@@ -231,12 +233,10 @@ function varargout = dealout(varargin)
       % Since it is impossible to know whether the calling function used the
       % error prone syntax:
       %     [varargout{1:nargout}]=dealout(CellArrayOfFunctionOutputs)
-      % Or the correct syntax:
+      % Or the cell-return syntax:
       %     varargout = dealout(CellArrayOfFunctionOutputs)
-      % The warning message would need to include this information. It only
-      % needs to be issued if nargout == 1, BUT THE PROBLEM IS THAT NARGIN=1
-      % WHEN THE CORRECT SYNTAX IS USED varargout = dealout(CellArray). So
-      % it's annoying to have the message. So I may turn it off.
+      % Both forms request one output, so the warning describes the ambiguity.
+      % Callers that intend expansion can pass CellArray{:} to avoid it.
    end
 
    % % Original message:
@@ -250,8 +250,7 @@ function varargout = dealout(varargin)
    %
    % [varargout{1:max(1,nargout)}] = deal(varargin{1:nargout});
 
-   % TODO:
-   % Compare with this format:
+   % Alternative that normalizes noncell values before expanding outputs:
    % if ~iscell(x), x = num2cell(x); end
    % varargout = cell(1,nargout);
    % [varargout{:}] = deal(x{:});

@@ -11,12 +11,15 @@ function writematlabbib(varargin)
    narginchk(0, 1)
 
    v=version;
-   rel=ver;rel=rel(1).Release;
+   products = ver;
+   rel = products(1).Release;
    rel=strrep(strrep(rel,'(',''),')','');
    if numel(rel)==6
       year=rel(2:5);
    else
-      year=ver('MATLAB');year=year.Date(8:end);
+      % The fallback year belongs to MATLAB, not the first listed product.
+      matlabInfo = products(strcmp({products.Name}, 'MATLAB'));
+      year = matlabInfo.Date(8:end);
    end
    idx=strfind(v,'Update');
    if ~isempty(idx)

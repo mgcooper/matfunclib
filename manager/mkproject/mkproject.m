@@ -1,9 +1,10 @@
-function success = mkproject(projectname, varargin)
+function [success, destination] = mkproject(projectname, varargin)
    %MKPROJECT Make a new project in MATLAB_PROJECT_PATH.
    %
    %  mkproject(projectname)
    %  success = mkproject(projectname)
    %  success = mkproject(projectname, 'maketoolbox', true)
+   %  [success, destination] = mkproject(projectname, 'maketoolbox', true)
    %  success = addproject(projectname, 'setfiles', true)
    %  success = addproject(projectname, 'setactive', true)
    %  success = addproject(projectname, 'createMatlabProject', false)
@@ -17,6 +18,9 @@ function success = mkproject(projectname, varargin)
    %
    %  MKPROJECT(PROJECT_NAME, 'MAKETOOLBOX', TRUE) also copies the toolbox
    %  template into the new project folder.
+   %  For a nonempty existing project, the copy stays in a separate child
+   %  folder. Namespace work uses that folder. No project registration or
+   %  MATLAB Project creation follows; merge the returned copy deliberately.
    %
    %  MKPROJECT(PROJECT_NAME, 'SETFILES', TRUE) also sets the activefiles
    %  property in the project directory list to the files open in the Matlab
@@ -48,6 +52,7 @@ function success = mkproject(projectname, varargin)
    % Outputs
    %  SUCCESS - a struct containing flags indicating if each operation was
    %  successful. Use these to debug why project creation failed.
+   %  DESTINATION - The project folder or the separate safe-copy folder.
    %
    % Matt Cooper, 21-Mar-2023, https://github.com/mgcooper
    %
@@ -56,8 +61,16 @@ function success = mkproject(projectname, varargin)
    % parse inputs
    [projectname, opts] = parseinputs(projectname, mfilename, varargin{:});
 
+   % A toolbox folder name also becomes a package identifier. Validate it
+   % before making folders; ordinary projects need no package-name restriction.
+   if opts.maketoolbox && ~isvarname(projectname)
+      error('matfunclib:mkproject:invalidNamespace', ...
+         'A toolbox project name must be one MATLAB identifier: %s', projectname);
+   end
+
    % Full path to project
    projectpath = fullfile(mgetenv('MATLAB_PROJECT_PATH'), projectname);
+   destination = projectpath;
 
    % Flags to proceed with making the new project or not.
    %
@@ -69,20 +82,10 @@ function success = mkproject(projectname, varargin)
    make_project_flag = false;
    add_existing_flag = false;
 
-   % Flags indicating successful operations. Set true by default b/c they're
-   % only checked in specific cases below.
-   success.makefolder = true;
-   success.copytoolbox = true;
-
-   % 9/20/2025 - note above says to set these true by default, but they're
-   % false. This did create a problem when 'maketoolbox'==false, so I added an
-   % else further down to set them true, but maybe they should be set true here,
-   % or maybe there's a good reason i set them false.
-   success.replaceprefix = false; % if +tbx within files was replaced
-   success.movenamespace = false; % if +tbx was moved to +<toolboxname>
-
-   % Keep them for assertions at later steps, in case fieldnames change.
-   successflags = fieldnames(success);
+   % Keep every phase flag present, including when copying or rewriting fails.
+   % Namespace flags remain false until their phase succeeds or is not requested.
+   success = struct('makefolder', true, 'copytoolbox', true, ...
+      'replaceprefix', false, 'movenamespace', false, 'snapshot', true);
 
    % >>>> NOTE: NO SIDE EFFECTS BETWEEN HERE AND NEXT >>>>
 
@@ -131,8 +134,14 @@ function success = mkproject(projectname, varargin)
       % Copy the toolbox template. Do it safely if PROJECT_FOLDER_NOTEMPTY.
       if opts.maketoolbox
 
-         success = copyTemplateToProject(projectpath, projectname, ...
-            PROJECT_FOLDER_NOTEMPTY);
+         [success, destination] = copyTemplateToProject(projectpath, ...
+            projectname, PROJECT_FOLDER_NOTEMPTY, success);
+
+         % Safe adoption stops at the staged copy. Registration and Project
+         % imports would change the existing project before a deliberate merge.
+         if PROJECT_FOLDER_NOTEMPTY && ~strcmp(destination, projectpath)
+            return
+         end
 
       else
          % Set the toolbox-related success flags true, otherwise the success
@@ -145,7 +154,8 @@ function success = mkproject(projectname, varargin)
       addProjectToDirectory(projectname, success, opts);
    end
 
-   if opts.createMatlabProject
+   if (make_project_flag || add_existing_flag) ...
+         && all(structfun(@(flag) flag, success)) && opts.createMatlabProject
       % WARNING: If the createMatlabProject function signature changes, this
       % needs to be updated!
       createMatlabProject(projectpath, projectName=projectname, ...
@@ -162,10 +172,11 @@ end
 
 function [FOLDER_NOTEMPTY, add_existing_flag] = checkProjectPath(projectpath)
 
-   % This means projectpath exists. Check if its empty, and prompt if it should
-   % be added to the project directory.
+   % This means projectpath exists. Include hidden files when checking if it
+   % is empty, then prompt before adding it to the project directory.
 
-   FOLDER_NOTEMPTY = numel(rmdotfolders(dir(projectpath))) > 0;
+   contents = dir(projectpath);
+   FOLDER_NOTEMPTY = any(~ismember({contents.name}, {'.', '..'}));
 
    msg = sprintf(['\nproject folder exists in %s,\n' ...
       'press ''y'' to add the project to the project directory or ' ...
@@ -178,31 +189,73 @@ function [FOLDER_NOTEMPTY, add_existing_flag] = checkProjectPath(projectpath)
    add_existing_flag = strcmp(str, 'y');
 end
 
-function success = copyTemplateToProject( ...
-      projectpath, projectname, PROJECT_FOLDER_NOTEMPTY)
+function [success, destination] = copyTemplateToProject( ...
+      projectpath, projectname, PROJECT_FOLDER_NOTEMPTY, success)
+   %COPYTEMPLATETOPROJECT Transform only the destination selected by the copy.
 
+   % A requested toolbox is usable only after its local snapshot is recorded.
+   success.snapshot = false;
    copyinfo = copytoolboxtemplate(projectpath, ...
       'safecopy', PROJECT_FOLDER_NOTEMPTY);
 
    success.copytoolbox = copyinfo.WAS_COPIED;
+   destination = copyinfo.PROJECT_FOLDER_PATH;
+
+   % Check the folder move before rewriting bytes, so a collision changes none.
+   old_tbxpath = fullfile(destination, 'toolbox', '+tbx');
+   new_tbxpath = fullfile(destination, 'toolbox', ['+' projectname]);
+   if ~isfolder(old_tbxpath) || ...
+         (~strcmp(old_tbxpath, new_tbxpath) && exist(new_tbxpath, 'file'))
+      error('matfunclib:mkproject:namespaceDestination', ...
+         'Expected +tbx and an unused destination namespace in %s.', destination);
+   end
+
+   % Move first so a failed move cannot leave rewritten calls in +tbx.
+   moved = ~strcmp(old_tbxpath, new_tbxpath);
+   if moved
+      [status, message] = movefile(old_tbxpath, new_tbxpath);
+      if ~status
+         warning('matfunclib:mkproject:namespaceMoveFailed', '%s', message);
+         return
+      end
+   end
 
    % Try to replace the +tbx prefix with +<toolbox_name>.
    try
-      tbx.internal.replacePackagePrefix(projectpath, ...
+      tbx.internal.replacePackagePrefix(destination, ...
          'tbx', projectname, false);
       success.replaceprefix = true;
    catch e
-      % rethrow(e)
+      % Missing dependencies are actionable errors. Other rewrite failures
+      % retain false flags and prevent project registration. The helper restores
+      % rewritten bytes; restore this call's folder move before reporting failure.
+      if moved
+         try
+            movefile(new_tbxpath, old_tbxpath);
+         catch restoreFailure
+            e = addCause(e, restoreFailure);
+            rethrow(e)
+         end
+      end
+      if strcmp(e.identifier, 'MATLAB:UndefinedFunction')
+         rethrow(e)
+      end
+      warning('matfunclib:mkproject:prefixReplacementFailed', '%s', e.message);
+      return
    end
 
-   % Rename +tbx to +<toolboxname>
-   old_tbxpath = fullfile(projectpath, 'toolbox', '+tbx');
-   new_tbxpath = fullfile(projectpath, 'toolbox', ['+' projectname]);
+   % Both the +tbx folder move and the reference rewrite have completed.
+   success.movenamespace = true;
 
-   if isfolder(old_tbxpath)
-      status = system(['mv ' old_tbxpath ' ' new_tbxpath], "-echo");
-
-      success.movenamespace = status == 0;
+   % Stamp from the executing maintained checkout, before any registration.
+   % Missing metadata or mismatched source bytes must remain actionable errors.
+   sourceRoot = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+   snapshot = toolingsnapshot('stamp', destination, ...
+      SourceRoot=sourceRoot, Namespace=projectname);
+   success.snapshot = snapshot.success;
+   if ~success.snapshot
+      error('matfunclib:mkproject:snapshotFailed', ...
+         'Tooling snapshot validation failed in %s.', destination);
    end
 end
 
