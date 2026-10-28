@@ -21,6 +21,10 @@ classdef testConfigureproject < matlab.unittest.TestCase
       envNames = ["MATLAB_DIRECTORY_PATH", "MATLAB_PROJECT_PATH"]
    end
 
+   properties (TestParameter)
+      scriptSelections = {'Setup', "Setup", {'Setup'}}
+   end
+
    methods (TestClassSetup)
       function addProjectToPath(testCase)
          import matlab.unittest.fixtures.PathFixture
@@ -87,6 +91,53 @@ classdef testConfigureproject < matlab.unittest.TestCase
    end
 
    methods (Test)
+      function testSelectedScriptCanSkipUserhooks(testCase, scriptSelections)
+         % A scoped caller must not run unselected scripts or userhooks.
+         projectpath = testCase.fixtureProject( ...
+            "error('fixture:wrongScript', 'must not run')");
+         writelines("% A valid setup script needs no configuration.", ...
+            fullfile(projectpath, 'Setup.m'))
+         mkdir(fullfile(projectpath, 'userhooks'))
+         writelines("error('fixture:wrongHook', 'must not run')", ...
+            fullfile(projectpath, 'userhooks', 'sentinel.m'))
+         [returned, ran] = configureproject(projectpath, scriptSelections, ...
+            'userhooks', false);
+         testCase.verifyTrue(returned)
+         testCase.verifyTrue(ran)
+      end
+
+      function testOptionsWithoutScriptListKeepDefaults(testCase)
+         % Options must not consume a missing script list as a positional value.
+         projectpath = testCase.fixtureProject( ...
+            "% A valid configuration script needs no setup.");
+         mkdir(fullfile(projectpath, 'userhooks'))
+         writelines("error('fixture:wrongHook', 'must not run')", ...
+            fullfile(projectpath, 'userhooks', 'sentinel.m'))
+         [returned, ran] = configureproject(projectpath, 'userhooks', false);
+         testCase.verifyTrue(returned)
+         testCase.verifyTrue(ran)
+      end
+
+      function testScriptMayShareAnOptionName(testCase)
+         % Positional script names must remain distinct from option pairs.
+         projectpath = testCase.fixtureProject([]);
+         writelines("% A selected script may be named userhooks.", ...
+            fullfile(projectpath, 'userhooks.m'))
+         [returned, ran] = configureproject(projectpath, 'userhooks', ...
+            'userhooks', false);
+         testCase.verifyTrue(returned)
+         testCase.verifyTrue(ran)
+      end
+
+      function testAbsentSelectedScriptReportsNotRun(testCase)
+         % Missing setup is a fallback condition, distinct from failed setup.
+         projectpath = testCase.fixtureProject([]);
+         [returned, ran] = configureproject(projectpath, 'Setup', ...
+            'userhooks', false);
+         testCase.verifyFalse(returned)
+         testCase.verifyFalse(ran)
+      end
+
       function testRealErrorIsWarnedAndOkIsFalse(testCase)
          % A Config.m that raises a real error yields a warning with that
          % error's own identifier and ok == false.
